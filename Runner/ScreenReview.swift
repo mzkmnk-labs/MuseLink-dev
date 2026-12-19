@@ -9,6 +9,7 @@ import UIKit
     private(set) var reliable = false
     private(set) var ownerRequired = false
     private(set) var containsField = false
+    private(set) var touchesField = false
     private var visited = 0
     private let screen: CGRect
     private let visible: CGRect
@@ -52,7 +53,11 @@ import UIKit
         case .keyboard, .key:
             containsField = true
             return
-        case .textField, .searchField, .textView: containsField = true
+        case .textField, .searchField, .textView:
+            containsField = true
+            if let input, node.frame.contains(CGPoint(x: input.midX, y: input.midY)) {
+                touchesField = true
+            }
         case .statusBar: return
         default: break
         }

@@ -58,6 +58,8 @@ import UIKit
     private var watching: Task<PilotPacket, Error>?
     private var exchanging = false
     private var inDoubt = false
+    private var pendingInput: PilotPendingInput?
+    private let reportDelay: Duration
     private var observed = ContinuousClock.now
     private var current: PilotObservation?
     private var frameCount = 0
@@ -79,7 +81,7 @@ import UIKit
     private let dismissed: () -> Void
 
     init?(target: PilotTarget?, steps: [String], offer: TapTicket.Offer,
-          journal: Journal, dismissed: @escaping () -> Void) {
+          journal: Journal, reportDelay: Duration = .seconds(12), dismissed: @escaping () -> Void) {
         let instructions = steps.compactMap(LocalStep.init)
         guard steps.count == instructions.count else { return nil }
         if let target {
@@ -91,6 +93,7 @@ import UIKit
         self.target = target
         self.steps = instructions
         self.journal = journal
+        self.reportDelay = reportDelay
         self.dismissed = dismissed
     }
 
@@ -189,16 +192,29 @@ import UIKit
         let connection = GadgetSession(record: record, roaming: roaming, pilot: { [weak self] command in
             guard let self else { return .refused }
             do { return try await self.execute(command) }
-            catch LinkFailure.stopped(let reason) where reason == .pilotOwnerRequired || reason == .pilotTooLittleTime {
-                // Revoke the Runner first, then try to send the reason.
-                // A partially completed path must never be retried.
+            catch {
+                // Revoke the Runner immediately. Keep the transport alive
+                // only to report the terminal error for this invocation.
+                guard self.active else { return .refused }
+                let reason: Mark
+                if case LinkFailure.stopped(let mark) = error { reason = mark }
+                else if case TapFault.timeout = error { reason = .pilotTimeout }
+                else { reason = .pilotLost }
                 self.pendingEnd = reason
                 self.current = nil
                 try? self.wire?.send(.cancel)
                 self.wire?.close()
-                return reason == .pilotOwnerRequired ? .ownerRequired : .timeLimit
+                if self.inDoubt { return .interrupted(.unknown) }
+                switch reason {
+                case .pilotOwnerRequired: return .ownerRequired
+                case .pilotTooLittleTime: return .timeLimit
+                case .pilotNoField: return .interrupted(.field)
+                case .pilotStale, .pilotSlow: return .interrupted(.stale)
+                case .pilotTimeout: return .interrupted(.timeout)
+                case .pilotUnknown: return .interrupted(.unknown)
+                default: return .interrupted(.stopped)
+                }
             }
-            catch { self.fail(error); return .refused }
         })
         session = connection
         try await connection.run { [weak self] mark in
@@ -307,16 +323,23 @@ import UIKit
     private func execute(_ command: PilotCommand) async throws -> PilotReply {
         guard active, pendingEnd == nil else { return .refused }
         let reply: PilotReply
-        switch command {
-        case .ownerRequired: throw LinkFailure.stopped(.pilotOwnerRequired)
-        case .element(let key, let id):
-            guard let view = current, view.frame == key,
-                  let item = view.details?.elements.first(where: { $0.id == id }) else { return .refused }
-            reply = try await step(.act(key, .tap(item.center)), expected: item)
-        case .path(let key, let path):
-            reply = try await navigate(path, from: key)
-        default:
-            reply = try await step(command)
+        if let pendingInput {
+            guard command == .screen else { return .inputPending }
+            log(.pilotCollect)
+            reply = try await collect(pendingInput)
+        } else {
+            switch command {
+            case .ownerRequired: throw LinkFailure.stopped(.pilotOwnerRequired)
+            case .element(let key, let id):
+                guard let view = current, view.frame == key,
+                      let item = view.details?.elements.first(where: { $0.id == id }) else { return .refused }
+                reply = try await single(.act(key, .tap(item.center)), expected: item)
+            case .act: reply = try await single(command)
+            case .path(let key, let path):
+                reply = try await navigate(path, from: key)
+            default:
+                reply = try await step(command)
+            }
         }
         guard case .image(var image) = reply, remote else { return reply }
         switch command {
@@ -331,6 +354,45 @@ import UIKit
                                                     frameAge: observed.duration(to: .now) / .seconds(1))
         lastPublished = items
         return .image(image)
+    }
+
+    // A single committed XCTest input can block on app animations longer
+    // than the SDK request timeout. Keep exactly one operation and let Muse
+    // collect its result. Never replay the gesture or extend the session.
+    private func single(_ command: PilotCommand, expected: PilotElement? = nil) async throws -> PilotReply {
+        guard roaming else { return try await step(command, expected: expected) }
+        let input = PilotPendingInput { [weak self] in
+            guard let self else { throw TapFault.stopped }
+            return try await self.step(command, expected: expected)
+        }
+        pendingInput = input
+        return try await collect(input)
+    }
+
+    private func collect(_ input: PilotPendingInput) async throws -> PilotReply {
+        let reply = try await input.wait(interval: reportDelay) { [weak self] in
+            guard let self, self.active else { throw TapFault.stopped }
+            guard self.inDoubt else { return false }
+            guard self.work.timeLeft(before: self.deadline) > 2 else {
+                throw LinkFailure.stopped(.pilotTooLittleTime)
+            }
+            return true
+        }
+        guard active else { throw TapFault.stopped }
+        if case .inputPending = reply {
+            log(.pilotInputPending)
+        } else {
+            pendingInput = nil
+            if case .image = reply {
+                guard behindTarget else { throw LinkFailure.stopped(.pilotFocusLost) }
+                // A delayed collection must never publish an expired result
+                // or imply that the original input was skipped.
+                guard .now < observed + .seconds(PilotBudget.frameWindow) else {
+                    throw LinkFailure.stopped(.pilotUnknown)
+                }
+            }
+        }
+        return reply
     }
 
     private func navigate(_ path: PilotPath, from key: String) async throws -> PilotReply {
@@ -440,6 +502,7 @@ import UIKit
             }
             guard .now < observed + .seconds(PilotBudget.frameWindow) else { throw LinkFailure.stopped(.pilotSlow) }
             if remote { log(.pilotDecision) }
+            if case .tap = motion { log(expected == nil ? .pilotCoordinateTap : .pilotElementTap) }
             showProgress(.checking)
             if case .type = motion {
                 guard roaming else { log(.pilotInvalid); return .refused }
@@ -464,6 +527,14 @@ import UIKit
                 guard PilotElement.allowed(metadata.elements) else { throw LinkFailure.stopped(.pilotLost) }
                 details = metadata
                 log(metadata.elements.isEmpty ? .pilotFallback : .pilotElements)
+                if let typing = metadata.typing {
+                    switch typing {
+                    case .ready: log(.pilotFieldReady)
+                    case .waiting: log(.pilotFieldPending)
+                    case .noKeyboard: log(.pilotKeyboardMissing)
+                    case .unavailable: log(.pilotFieldUnverified)
+                    }
+                }
                 if let typed = metadata.typed {
                     log(typed == .matched ? .pilotTypedMatch : typed == .different ? .pilotTypedOther : .pilotTypedUnknown)
                 }
@@ -471,8 +542,13 @@ import UIKit
             canType = editing
             guard (didChange != nil) == inDoubt else { throw LinkFailure.stopped(.pilotLost) }
             (key, jpeg, changed, refreshed, words) = (id, bytes, didChange, false, found)
-        case .refreshed(let id, let bytes, let nearby, let found):
+        case .refreshed(let id, let bytes, let nearby, let found, let metadata):
             guard case .perform = packet, !inDoubt else { throw LinkFailure.stopped(.pilotLost) }
+            if let metadata {
+                guard PilotElement.allowed(metadata.elements), metadata.typed == nil,
+                      metadata.typing == nil, !metadata.allowHints else { throw LinkFailure.stopped(.pilotLost) }
+                details = metadata
+            }
             if roaming { canType = false }
             log(nearby ? .pilotRefreshNear : .pilotRefreshGlobal)
             (key, jpeg, changed, refreshed, words) = (id, bytes, nil, true, found)
@@ -527,12 +603,13 @@ import UIKit
         watching = Task { [weak self, deadline] in
             do {
                 let message = try await wire.next(until: deadline)
-                if self?.pendingEnd != nil { return message }
-                if message == .leftApp { self?.stop(.pilotFocusLost) }
-                else if self?.exchanging != true { self?.stop(.pilotLost) }
+                if self?.pendingEnd != nil || self?.exchanging == true { return message }
+                self?.stop(message == .leftApp ? .pilotFocusLost : .pilotLost)
                 return message
             } catch {
-                if self?.pendingEnd == nil { self?.stop(.now >= deadline ? .pilotTimeout : .pilotLost) }
+                if self?.pendingEnd == nil && self?.exchanging != true {
+                    self?.stop(.now >= deadline ? .pilotTimeout : .pilotLost)
+                }
                 throw error
             }
         }
@@ -558,9 +635,9 @@ import UIKit
         var next: PilotPacket
         if let waiting = watching {
             watching = nil
-            let timeout = Task { [weak self] in
+            let timeout = Task {
                 do { try await Task.sleep(until: end, clock: .continuous) } catch { return }
-                self?.stop(.pilotTimeout)
+                wire.close(TapFault.timeout)
             }
             defer { timeout.cancel() }
             next = try await waiting.value
@@ -589,13 +666,17 @@ import UIKit
             inDoubt = true
             log(.pilotCheck)
             log(.pilotCommit)
-            next = try await wire.next(until: end)
+            // Only a committed, pollable input can wait beyond one exchange.
+            // The next screenshot still has its own bounded read window.
+            let returnedBy = pendingInput == nil ? end : deadline - .seconds(2)
+            next = try await wire.next(until: returnedBy)
             guard next == .inputReturned else {
                 throw LinkFailure.stopped(next == .leftApp ? .pilotFocusLost : .pilotLost)
             }
             guard active else { throw TapFault.stopped }
             log(.pilotInputReturned)
-            next = try await wire.next(until: end)
+            let readBy = min(returnedBy, .now + .seconds(PilotBudget.exchangeSeconds))
+            next = try await wire.next(until: readBy)
         }
         return next
     }
@@ -655,6 +736,7 @@ import UIKit
         result = inDoubt ? .pilotUnknown : (lostOpening ? .pilotAppUnavailable : reason)
         marker = ""
         current = nil
+        if reason == .pilotFocusLost && roaming && !direct { log(.pilotBeforeOpen) }
         log(reason)
         if lostOpening { log(.pilotAppUnavailable) }
         if inDoubt { log(.pilotUnknown) }
@@ -664,6 +746,8 @@ import UIKit
         try? wire?.send(.cancel)
         wire?.close()
         wire = nil
+        pendingInput?.cancel()
+        pendingInput = nil
         worker?.cancel()
         worker = nil
         timer?.cancel()

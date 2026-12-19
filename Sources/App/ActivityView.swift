@@ -2,7 +2,8 @@ import SwiftUI
 
 struct ActivityView: View {
     @ObservedObject var model: LinkModel
-    @State private var copied = false
+    private enum Copy { case latest, earlier }
+    @State private var copied: Copy?
 
     var body: some View {
         Group {
@@ -15,12 +16,22 @@ struct ActivityView: View {
                         Section {
                             Button {
                                 model.copySession()
-                                copied = true
+                                copied = .latest
                             } label: {
-                                if copied { Label("Copied", systemImage: "checkmark") }
+                                if copied == .latest { Label("Copied", systemImage: "checkmark") }
                                 else { Label("Copy latest session", systemImage: "doc.on.doc") }
                             }
                             .accessibilityIdentifier("copy-session")
+                            if model.hasEarlierAttempt {
+                                Button {
+                                    model.copySession(earlier: true)
+                                    copied = .earlier
+                                } label: {
+                                    if copied == .earlier { Label("Copied", systemImage: "checkmark") }
+                                    else { Label("Copy earlier app attempt", systemImage: "clock.arrow.circlepath") }
+                                }
+                                .accessibilityIdentifier("copy-earlier-attempt")
+                            }
                         } footer: {
                             Text("Copies event codes, timestamps, the app build and iOS version for five minutes. No screens, prompts or typed text.")
                         }
@@ -53,12 +64,12 @@ struct ActivityView: View {
                 }
             }
         }
-        .onDisappear { copied = false }
-        .onChange(of: model.entries) { copied = false }
+        .onDisappear { copied = nil }
+        .onChange(of: model.entries) { copied = nil }
         .task(id: copied) {
-            if copied {
+            if copied != nil {
                 try? await Task.sleep(for: .seconds(2))
-                copied = false
+                copied = nil
             }
         }
     }
@@ -129,6 +140,15 @@ extension Mark {
         case .pilotTypedOther: String(localized: "Typed text did not match")
         case .pilotTypedUnknown: String(localized: "Couldn’t verify typed text")
         case .pilotAppReady: String(localized: "App opened")
+        case .pilotFieldReady: String(localized: "Text field ready")
+        case .pilotFieldPending: String(localized: "Waiting for the keyboard")
+        case .pilotKeyboardMissing: String(localized: "Keyboard not detected")
+        case .pilotFieldUnverified: String(localized: "Text field not verified")
+        case .pilotBeforeOpen: String(localized: "Left Muse before opening an app")
+        case .pilotElementTap: String(localized: "Control tap requested")
+        case .pilotCoordinateTap: String(localized: "Coordinate tap requested")
+        case .pilotInputPending: String(localized: "Waiting for the input result")
+        case .pilotCollect: String(localized: "Checking the pending input")
         }
     }
 }

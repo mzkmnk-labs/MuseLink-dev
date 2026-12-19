@@ -108,9 +108,15 @@ enum PilotReadback: String, Codable, Sendable {
     }
 }
 
+/// Short, non-sensitive results. The field identity stays in the Runner.
+enum PilotTyping: String, Codable, Sendable {
+    case ready, waiting = "refresh_once", noKeyboard = "keyboard_missing", unavailable = "field_unverified"
+}
+
 struct PilotDetails: Codable, Equatable, Sendable {
     var elements: [PilotElement] = []
     var typed: PilotReadback?
+    var typing: PilotTyping?
     // Only a complete review without an editing surface may authorize
     // short OCR hints. Local matching is independent of publication.
     var allowHints = false

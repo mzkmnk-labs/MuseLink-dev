@@ -20,6 +20,7 @@
 "Check the last action before trying again" = "再試行の前に直前の操作結果を確認してください";
 "Checking the connection" = "接続を確認中";
 "Checking the input" = "入力先を確認中";
+"Checking the pending input" = "待機中の操作結果を確認";
 "Checking the screen" = "画面を確認中";
 "Choose a mode" = "モードを選ぶ";
 "Choose the JSON file created by the Mac pairing tool. Make sure it has finished downloading." = "Macの登録ツールで作成したJSONファイルを選んでください。ダウンロードが完了していることをご確認ください。";
@@ -32,9 +33,12 @@
 "Connecting to Muse" = "Museに接続中";
 "Connection failed" = "接続に失敗";
 "Control has stopped. Review the action in the app and complete it yourself if appropriate." = "操作を停止しました。アプリ上で内容を確認し、必要な場合はご自身で操作してください。";
+"Control tap requested" = "要素指定のタップを受信";
+"Coordinate tap requested" = "座標指定のタップを受信";
 "Copied" = "コピーしました";
 "Copies event codes, timestamps, the app build and iOS version for five minutes. No screens, prompts or typed text." = "イベントコード、時刻、アプリのビルド番号、iOSのバージョンを5分間コピーします。画面、依頼内容、入力した文字は含まれません。";
 "Copy a two-step Clock request" = "時計の2段階テストの依頼をコピー";
+"Copy earlier app attempt" = "前回のアプリ操作ログをコピー";
 "Copy latest session" = "直近のログをコピー";
 "Couldn’t open the app" = "アプリを開けませんでした";
 "Couldn’t reach Muse. Check your internet connection and try again." = "Museに接続できません。インターネット接続を確認してからお試しください。";
@@ -61,9 +65,11 @@
 "Invalid pairing file" = "登録ファイルが無効です";
 "Keep manual mode" = "手動のままにする";
 "Keep the phone upright and the screen still. Check for permission prompts or password fields." = "確認ダイアログやパスワード欄がないか、画面が縦向きで安定しているか確認してください。";
+"Keyboard not detected" = "キーボードを検出できませんでした";
 "Keychain unavailable" = "キーチェーンを利用できません";
 "Labels to tap" = "タップする文字";
 "Last session" = "直近のセッション";
+"Left Muse before opening an app" = "対象アプリを開く前にMuseから移動";
 "Let Muse see and operate apps on this iPhone during sessions you start." = "自分で開始したセッション中に、MuseがこのiPhoneの画面を見ながらアプリを操作します。";
 "Local session started" = "端末内の操作を開始";
 "Maps" = "マップ";
@@ -162,6 +168,7 @@
 "Stopwatch → Timers" = "ストップウォッチ → タイマー";
 "Tell Muse “Use my phone” and what you want to do in %@. Return here right away." = "Museに「スマホ操作して」と%@での依頼を伝え、返事を待たずにここへ戻ってください。";
 "Text field not verified" = "入力欄を確認できませんでした";
+"Text field ready" = "入力欄を確認";
 "Text recognition timed out before the next action." = "文字の読み取りが時間切れになったため、次の入力を止めました。";
 "Text recognition unavailable" = "文字を認識できませんでした";
 "The Runner disconnected. Open MusePilot-Runner and try again." = "補助アプリの接続が終了しました。MusePilot-Runnerからやり直してください。";
@@ -193,6 +200,8 @@
 "Waiting for Muse to request the screen" = "Museの画面要求を待っています";
 "Waiting for Muse" = "Museの応答待ち";
 "Waiting for a request" = "依頼待ち";
+"Waiting for the input result" = "操作結果を待機中";
+"Waiting for the keyboard" = "キーボードの表示待ち";
 "Waiting for your request in Muse" = "Museからの依頼を待っています";
 "Waiting in Muse" = "Museで待機中";
 "Watch the screen" = "画面を見守る";

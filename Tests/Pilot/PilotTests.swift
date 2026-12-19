@@ -17,6 +17,7 @@ import UIKit
         expect(PilotTarget.checkedHost(hostID, runner: "other", plugin: pluginID) == nil)
         expect(PilotTarget.checkedHost(hostID, runner: runnerID, plugin: "other") == nil)
         try screenContracts()
+        try await pendingResult()
         progress()
         swipes()
         sessions()
@@ -27,6 +28,43 @@ import UIKit
         try await bitmaps()
         #endif
         finish("Screen-directed gestures, session isolation and loopback")
+    }
+
+    @MainActor static func pendingResult() async throws {
+        var count = 0
+        let gate = AsyncStream<Void>.makeStream()
+        let pending = PilotPendingInput {
+            count += 1
+            for await _ in gate.stream { break }
+            return .finished
+        }
+        for _ in 0..<3 {
+            let reply = try await pending.wait(interval: .zero) { true }
+            let payload = reply.message(id: "poll")["payload"] as? [String: Any]
+            expectEqual(payload?["input_pending"] as? Bool, true)
+            expect(payload?["frame"] == nil && payload?["input_performed"] == nil)
+        }
+        gate.continuation.finish()
+        let reply = try await pending.wait { false }
+        expectEqual(count, 1)
+        if case .finished = reply {} else { expect(false, "Missing completed input") }
+        do {
+            _ = try await pending.wait { true }
+            expect(false, "Consumed a result twice")
+        } catch is CancellationError {}
+        let cancel = PilotPendingInput { count += 1; return .finished }
+        cancel.cancel()
+        do {
+            _ = try await cancel.wait { true }
+            expect(false, "Cancelled input ran")
+        } catch is CancellationError {}
+        await Task.yield()
+        expectEqual(count, 1)
+        let lost = PilotPendingInput { throw TapFault.timeout }
+        do {
+            _ = try await lost.wait { false }
+            expect(false, "Lost Runner appeared successful")
+        } catch TapFault.timeout {}
     }
 
     static func progress() {

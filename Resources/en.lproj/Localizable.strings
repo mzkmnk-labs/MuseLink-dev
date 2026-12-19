@@ -20,6 +20,7 @@
 "Check the last action before trying again" = "Check the last action before trying again";
 "Checking the connection" = "Checking the connection";
 "Checking the input" = "Checking the input";
+"Checking the pending input" = "Checking the pending input";
 "Checking the screen" = "Checking the screen";
 "Choose a mode" = "Choose a mode";
 "Choose the JSON file created by the Mac pairing tool. Make sure it has finished downloading." = "Choose the JSON file created by the Mac pairing tool. Make sure it has finished downloading.";
@@ -32,9 +33,12 @@
 "Connecting to Muse" = "Connecting to Muse";
 "Connection failed" = "Connection failed";
 "Control has stopped. Review the action in the app and complete it yourself if appropriate." = "Control has stopped. Review the action in the app and complete it yourself if appropriate.";
+"Control tap requested" = "Control tap requested";
+"Coordinate tap requested" = "Coordinate tap requested";
 "Copied" = "Copied";
 "Copies event codes, timestamps, the app build and iOS version for five minutes. No screens, prompts or typed text." = "Copies event codes, timestamps, the app build and iOS version for five minutes. No screens, prompts or typed text.";
 "Copy a two-step Clock request" = "Copy a two-step Clock request";
+"Copy earlier app attempt" = "Copy earlier app attempt";
 "Copy latest session" = "Copy latest session";
 "Couldn’t open the app" = "Couldn’t open the app";
 "Couldn’t reach Muse. Check your internet connection and try again." = "Couldn’t reach Muse. Check your internet connection and try again.";
@@ -61,9 +65,11 @@
 "Invalid pairing file" = "Invalid pairing file";
 "Keep manual mode" = "Keep manual mode";
 "Keep the phone upright and the screen still. Check for permission prompts or password fields." = "Keep the phone upright and the screen still. Check for permission prompts or password fields.";
+"Keyboard not detected" = "Keyboard not detected";
 "Keychain unavailable" = "Keychain unavailable";
 "Labels to tap" = "Labels to tap";
 "Last session" = "Last session";
+"Left Muse before opening an app" = "Left Muse before opening an app";
 "Let Muse see and operate apps on this iPhone during sessions you start." = "Let Muse see and operate apps on this iPhone during sessions you start.";
 "Local session started" = "Local session started";
 "Maps" = "Maps";
@@ -162,6 +168,7 @@
 "Stopwatch → Timers" = "Stopwatch → Timers";
 "Tell Muse “Use my phone” and what you want to do in %@. Return here right away." = "Tell Muse “Use my phone” and what you want to do in %@. Return here right away.";
 "Text field not verified" = "Text field not verified";
+"Text field ready" = "Text field ready";
 "Text recognition timed out before the next action." = "Text recognition timed out before the next action.";
 "Text recognition unavailable" = "Text recognition unavailable";
 "The Runner disconnected. Open MusePilot-Runner and try again." = "The Runner disconnected. Open MusePilot-Runner and try again.";
@@ -193,6 +200,8 @@
 "Waiting for Muse to request the screen" = "Waiting for Muse to request the screen";
 "Waiting for Muse" = "Waiting for Muse";
 "Waiting for a request" = "Waiting for a request";
+"Waiting for the input result" = "Waiting for the input result";
+"Waiting for the keyboard" = "Waiting for the keyboard";
 "Waiting for your request in Muse" = "Waiting for your request in Muse";
 "Waiting in Muse" = "Waiting in Muse";
 "Watch the screen" = "Watch the screen";

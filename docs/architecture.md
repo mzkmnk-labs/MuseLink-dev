@@ -29,7 +29,7 @@ The registration and link protocols follow the [Muse Gadget SDK](https://github.
 | --- | --- | --- |
 | `device.health`, `device.guide` | None | Return connection status or session instructions |
 | `phone.open` | `app` and, after the first target, `frame` | Open or switch apps in automatic mode. Use an [alias](../Sources/Shared/PilotTarget.swift) or an exact installed third-party ID |
-| `phone.screen` | None | Refresh the current view and reset the element list. Automatic sessions first require `phone.open` |
+| `phone.screen` | None | Collect a pending result or refresh the current view and reset the element list. Automatic sessions first require `phone.open` |
 | `phone.tap` | `frame` and either `element` or `x` and `y` | Revalidate the control or point and tap once |
 | `phone.swipe` | `frame`, finger `direction` and optional `center_x`, `center_y`, `distance` | Swipe up, down, left or right within the interior of the screen |
 | `phone.type` | `frame` and `text` | After tapping an ordinary field in automatic mode, type one line of up to 256 characters when `can_type` is true |
@@ -46,13 +46,14 @@ A horizontal swipe defaults to 46% of the image width. For travel of at least 40
 - On `elements_reset`, replace the local map. Otherwise apply `removed_elements` and the changed entries in `elements`. Each entry carries a number, role, short label and center. Numbers are scoped to the session and app. Ambiguous duplicates can be omitted.
 - A late or unusable accessibility snapshot falls back to the masked image and local Vision OCR. The `texts` array can be empty. The app suppresses OCR hints when it cannot rule out editable fields, on stale replacements and on input verification.
 - `input_performed` records the input attempt. `screen_changed` describes pixels. Neither establishes that the owner's goal was met. A replacement with `screen_changed_before_input` requires a fresh decision.
-- After a tap on a recognized field, the Runner briefly waits for the software keyboard. A fresh `phone.screen` can retain `can_type` only while the same field and keyboard are still detectable. A refresh alone cannot grant typing. A stale-frame rejection clears the binding. Inspect the new screen before choosing another input.
+- After a verified field tap, `typing_status: refresh_once` means the keyboard or field may still be moving. Request `phone.screen` once within 15 seconds. Only the same uniquely identified, hittable edit control with a detected keyboard can complete that pending tap. A new action, app switch or stale replacement discards it. Never type without `can_type: true`. A status of `keyboard_missing` or `field_unverified` calls for owner inspection.
+- When `input_pending` is true, the Runner is still checking one committed input. No frame is supplied. Call only `phone.screen` until the outcome arrives or the session ends. Other commands cannot enqueue another input. The collected image reports the original action. Do not repeat an input with an unknown result.
 - `input_verification` is `matched`, `different` or `unavailable`. It compares an ordinary field before and after typing. It does not return a separate copy of either value.
 - For `phone.path`, `path.completed` counts steps followed by a visible change. `path.status` may be `complete`, `missing`, `ambiguous`, `manual`, `unchanged`, `stale` or `time`. An unchanged step may have received input. Inspect the final frame and never repeat the entire sequence blindly. Intermediate images stay on the phone. No reusable history of actions or labels is recorded.
 
 ## Timing and control
 
-The monotonic session clock starts before connecting. It allows **up to 180 seconds**, including the time spent writing a request. Frames expire after 40 seconds, with an earlier host cutoff for input. A single Runner exchange has up to 22 seconds and an entire path up to 36 seconds. Each precommit needs over 3.5 seconds left for a result.
+The monotonic session clock starts before connecting. It allows **up to 180 seconds**, including the time spent writing a request. Frames expire after 40 seconds, with an earlier host cutoff for input. A normal exchange has up to 22 seconds and an entire path up to 36 seconds. A single committed input in automatic mode can take longer when XCTest waits for animations. In that case the host reports pending status after about 12 seconds per request. It continues to wait within the original session and background limits. The result must still pass the frame age check. Each precommit needs over 3.5 seconds left for a result.
 
 Each image includes two estimates at the time of the response. `remaining_seconds` covers the session and the current iOS allowance. `input_window_seconds` also accounts for the host's frame age limit and the 3.5-second reserve. Both are rounded down. Delivery, decision and local validation take time, so neither guarantees that a gesture can complete. Prefer one `phone.path` for clearly named navigation in one app. Stop when the window is zero. If a time check rejects a new input with `U51`, MuseLink revokes the Runner and attempts to report the reason before disconnecting. Earlier actions may have run. Do not replay them.
 
@@ -82,5 +83,9 @@ The custom Live Activity can be disabled by iOS or omitted during signing. Its c
 | `U69` | Stop for manual review |
 | `U70`–`U73` | Controls found, image fallback, path started, path stopped early |
 | `U74`–`U76` | Text matched, differed or could not be verified |
+| `U77`, `U78`, `U79`, `U80` | Field ready, read once more, keyboard missing, field not verified |
+| `U81`, `U44` | Left Muse before requesting an app |
+| `U82`, `U83` | Tap requested by element number or coordinates |
+| `U84`, `U85` | Input pending, checking pending result |
 
 For the full set, see [Journal.swift](../Sources/Journal.swift). Treat timestamps as private. Report only the event codes needed to reproduce a problem.

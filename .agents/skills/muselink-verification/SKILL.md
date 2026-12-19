@@ -22,6 +22,7 @@ With the dedicated Simulator and SDK environment from the contributor guide, run
 
 ```sh
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --elements --path --path-tabs --partial --danger
+bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --refresh-field --late-field --pending-field
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --roam --move --roam-scroll --roam-pages --many
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --page-cycle --pages --row
 bash scripts/test-pilot-loop.sh "$SDK" --alert --secure --no-field --wrong-source --stop

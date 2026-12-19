@@ -210,27 +210,71 @@ final class MusePilot: XCTestCase {
         XCUIElement.ElementType.textView.rawValue
     ])
 
-    // Search sheets can move the field above the keyboard. Bind the next
-    // input to its *new* visible location, only after an explicit tap. Some
-    // iOS apps report no UI focus, even with the text keyboard on screen.
-    private func editingAnchor(after tap: PilotPoint, frame: PilotFrame, appeared: Bool) -> FieldAnchor? {
-        guard roaming, visible, let top = frame.keyboardTop else { return nil }
+    // A visible search sheet can keep the covered field in its tree. Only
+    // publish numbered fields that XCTest independently finds hittable.
+    private struct Editor {
+        let control: XCUIElement
+        let rect: CGRect
+        let anchor: FieldAnchor
+    }
+
+    private func editors(in frame: PilotFrame) -> [Editor] {
+        guard roaming, visible else { return [] }
         let window = target.frame
-        guard window.width > 0, window.height > 0 else { return nil }
+        guard window.width > 0, window.height > 0 else { return [] }
         let region = CGRect(x: window.minX, y: window.minY, width: window.width,
-                            height: min(top, 0.935) * window.height)
-        let fields = target.descendants(matching: .any).matching(Self.editable).allElementsBoundByIndex
-            .filter { region.intersects($0.frame) && $0.isEnabled && $0.isHittable }
-        let focused = fields.filter { $0.hasFocus }
-        let hit = position(tap, in: window)
-        let direct = fields.filter { $0.frame.contains(hit) }
-        let matches = !focused.isEmpty ? focused : (appeared && fields.count == 1 ? fields : direct)
-        guard matches.count == 1, let field = matches.first, visible else { return nil }
-        let rect = field.frame.intersection(region)
-        guard !rect.isEmpty else { return nil }
-        let point = PilotPoint(x: Int(((rect.midX - window.minX) / window.width * 1000).rounded()),
-                               y: Int(((rect.midY - window.minY) / window.height * 1000).rounded()))
-        return point.safe ? FieldAnchor(point: point, identifier: field.identifier, role: field.elementType) : nil
+                            height: min(frame.keyboardTop ?? 1, frame.visibleBottom) * window.height)
+        let controls = target.descendants(matching: .any).matching(Self.editable).allElementsBoundByIndex
+        // Avoid an unbounded series of synchronous accessibility calls.
+        guard controls.count <= 12 else { return [] }
+        return controls.compactMap { control in
+            let rect = control.frame.intersection(region)
+            guard !rect.isEmpty, control.isEnabled, control.isHittable else { return nil }
+            let point = PilotPoint(x: Int(((rect.midX - window.minX) / window.width * 1000).rounded()),
+                                   y: Int(((rect.midY - window.minY) / window.height * 1000).rounded()))
+            guard point.visible else { return nil }
+            return Editor(control: control, rect: rect, anchor: FieldAnchor(
+                point: point, identifier: control.identifier, role: control.elementType))
+        }
+    }
+
+    private func visibleElements(_ review: ScreenReview, editors: [Editor]) -> [PilotElement] {
+        let items = index.elements(review.samples, app: appScope)
+        guard roaming, items.contains(where: { $0.role == .field }) else { return items }
+        let window = target.frame
+        return items.filter { item in
+            guard item.role == .field else { return true }
+            let point = position(item.center, in: window)
+            return editors.filter { $0.rect.contains(point) }.count == 1
+        }
+    }
+
+    // iOS can report hasFocus == false for a working search field. After
+    // a sheet moves, prefer the verified tap's unique identity. Never infer
+    // focus from a keyboard alone on refresh.
+    private func editingAnchor(after tap: PilotPoint, editors: [Editor], appeared: Bool,
+                               previous: FieldAnchor?) -> FieldAnchor? {
+        guard visible else { return nil }
+        let focused = editors.filter { $0.control.hasFocus }
+        let hit = position(tap, in: target.frame)
+        let matches: [Editor]
+        if let previous {
+            matches = editors.filter {
+                $0.anchor.role == previous.role && $0.anchor.identifier == previous.identifier &&
+                    (!previous.identifier.isEmpty || $0.rect.contains(hit) || (appeared && editors.count == 1))
+            }
+        } else if !focused.isEmpty {
+            matches = focused
+        } else if appeared && editors.count == 1 {
+            matches = editors
+        } else {
+            matches = editors.filter { $0.rect.contains(hit) }
+        }
+        guard matches.count == 1, let editor = matches.first, editor.anchor.point.safe,
+              focused.isEmpty || (focused.count == 1 && focused[0].control === editor.control),
+              editors.filter({ $0.rect.contains(CGPoint(x: editor.rect.midX, y: editor.rect.midY)) }).count == 1,
+              visible else { return nil }
+        return editor.anchor
     }
 
     // No pasteboard or global typeText. The XCUI call itself
@@ -300,9 +344,13 @@ final class MusePilot: XCTestCase {
             grant.stop()
             last = nil
         }
+        // Only the very next read may finish resolving a delayed keyboard.
+        var pending: (anchor: FieldAnchor, until: ContinuousClock.Instant)?
         while authorized {
             let packet = try await wire.next(until: end)
             guard authorized, !left, packet != .cancel else { return }
+            let delayed = pending.flatMap { ContinuousClock.now < $0.until ? $0.anchor : nil }
+            pending = nil
             if roaming {
                 switch packet {
                 case .showMuse:
@@ -334,7 +382,7 @@ final class MusePilot: XCTestCase {
             }
             guard visible else { await fail(.leftApp); return }
 
-            var expectingKeyboard = false
+            var tapped: FieldAnchor?
             var changed: Bool?
             var verification: PilotReadback?
             var typed: (FieldAnchor, String?, String)?
@@ -355,7 +403,7 @@ final class MusePilot: XCTestCase {
                     await fail(visible ? .unsafeScreen : .leftApp)
                     return
                 }
-                if !diff.settled {
+                if !diff.settled || prior.keyboardTop != before.keyboardTop {
                     // Never retry the previous coordinates. Return one fresh,
                     // stable observation for a completely new decision.
                     guard visible, let replacement = grant.replace(key, motion, now: now) else {
@@ -368,14 +416,17 @@ final class MusePilot: XCTestCase {
                     last = before
                     beginReading(before)
                     let words = await labels()
-                    elements.removeAll()
                     lastWords = words ?? []
                     guard visible else { await fail(.leftApp); return }
-                    guard !ScreenReview(target, image: before).protected, clearForCapture() else {
-                        await fail(.unsafeScreen)
-                        return
-                    }
-                    try wire.send(.refreshed(replacement, before.jpeg, nearInput: diff.nearInput, words: words))
+                    let review = ScreenReview(target, image: before)
+                    guard !review.protected else { await fail(.unsafeScreen); return }
+                    let fields = review.containsField ? editors(in: before) : []
+                    elements = visibleElements(review, editors: fields)
+                    guard clearForCapture() else { await fail(.unsafeScreen); return }
+                    var details = PilotDetails(elements: elements)
+                    details.excludeDuplicates(in: review.samples)
+                    try wire.send(.refreshed(replacement, before.jpeg, nearInput: diff.nearInput,
+                                             words: words, details: details))
                     continue
                 }
                 // Finish the independent label check before authorizing a
@@ -403,6 +454,12 @@ final class MusePilot: XCTestCase {
                     guard let words = await scan.value(), !words.isEmpty, visible,
                           !ActionReview.closeToSensitiveText(words, from: point, to: destination)
                     else { await fail(.ownerRequired); return }
+                }
+                if roaming, case .tap = motion, expected?.role == .field || review.touchesField {
+                    let touch = position(point, in: target.frame)
+                    let matches = editors(in: before).filter { $0.rect.contains(touch) }
+                    guard matches.count == 1 else { await fail(.noField); return }
+                    tapped = matches[0].anchor
                 }
                 let input: () -> Void
                 if case .type(let text) = motion {
@@ -439,10 +496,6 @@ final class MusePilot: XCTestCase {
                 guard latestKeyboard != .invalid, latestKeyboard.top == before.keyboardTop,
                       clearForCapture() else { await fail(.unsafeScreen); return }
                 guard .now < cutoff, grant.spend(key, motion, now: now) else { return }
-                if case .tap(let tap) = motion, roaming, before.keyboardTop == nil {
-                    expectingKeyboard = expected?.role == .field ||
-                        review.samples.contains { $0.role == .field && $0.center == tap }
-                }
                 input()
                 field = nil
                 // An XCTest call returning is distinct from a screen change.
@@ -452,28 +505,37 @@ final class MusePilot: XCTestCase {
             default: return
             }
 
-            guard let result = try await settled(expectingKeyboard: expectingKeyboard),
+            guard let result = try await settled(expectingKeyboard: tapped != nil && last?.keyboardTop == nil),
                   let token = grant.observe(now: now) else {
                 await fail(visible ? .unsafeScreen : .leftApp)
                 return
             }
             if case .perform = packet, let last { changed = !last.matches(result) }
-            if case .perform(_, .tap(let point), _) = packet {
-                field = editingAnchor(after: point, frame: result, appeared: last?.keyboardTop == nil)
-            } else if case .capture = packet, let anchor = field, result.keyboardTop != nil {
-                // A read may retain a verified tap, but cannot create one.
-                // Revalidate the same control and reject a different focus.
-                let current = editingAnchor(after: anchor.point, frame: result, appeared: false)
-                if current?.role != anchor.role || current?.identifier != anchor.identifier ||
-                    editingField(at: anchor) == nil || current?.point != anchor.point {
-                    field = nil
+            let review = ScreenReview(target, image: result)
+            guard visible, !review.protected else { await fail(.unsafeScreen); return }
+            let fields = review.containsField || result.keyboardTop != nil ? editors(in: result) : []
+            elements = visibleElements(review, editors: fields)
+            var typing: PilotTyping?
+            if case .perform(_, .tap(let point), _) = packet, roaming {
+                if result.keyboardTop != nil {
+                    field = editingAnchor(after: point, editors: fields, appeared: last?.keyboardTop == nil,
+                                          previous: tapped)
                 }
+                if field != nil {
+                    typing = .ready
+                } else if let tapped, !tapped.identifier.isEmpty, last?.keyboardTop == nil {
+                    pending = (tapped, min(end, .now + .seconds(15)))
+                    typing = .waiting
+                } else if tapped != nil || result.keyboardTop != nil {
+                    typing = result.keyboardTop == nil ? .noKeyboard : .unavailable
+                }
+            } else if case .capture = packet, let anchor = field ?? delayed {
+                field = result.keyboardTop == nil ? nil :
+                    editingAnchor(after: anchor.point, editors: fields, appeared: false, previous: anchor)
+                typing = field != nil ? .ready : result.keyboardTop == nil ? .noKeyboard : .unavailable
             } else {
                 field = nil
             }
-            let review = ScreenReview(target, image: result)
-            guard visible, !review.protected else { await fail(.unsafeScreen); return }
-            elements = index.elements(review.samples, app: appScope)
             if let (anchor, before, text) = typed {
                 verification = .unavailable
                 if let field = editingField(at: anchor) {
@@ -493,7 +555,7 @@ final class MusePilot: XCTestCase {
             }
             lastWords = words ?? []
             guard visible, clearForCapture() else { await fail(.leftApp); return }
-            var details = PilotDetails(elements: elements, typed: verification,
+            var details = PilotDetails(elements: elements, typed: verification, typing: typing,
                                        allowHints: verification == nil && review.reliable && !review.containsField && result.keyboardTop == nil)
             details.excludeDuplicates(in: review.samples)
             try wire.send(.preview(token, result.jpeg, changed: changed, words: words,

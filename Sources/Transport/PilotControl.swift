@@ -18,8 +18,12 @@ enum PilotControl {
     bundle identifier of an installed third-party app. Never guess IDs, enumerate apps or open Muse.
     You cannot see the owner's chat. Only the app you request is shared. To switch to another app,
     use phone.open(app, frame) with the latest frame. phone.screen refreshes the current app only.
+    If input_pending is true, the last input is still being checked. Call only phone.screen until
+    the result arrives or the session ends. Never repeat the input or assume it succeeded.
     To enter text, phone.tap a visible ordinary editable field, then phone.type(frame, text) on the
-    resulting image only if can_type is true. Check input_verification and the image. If different or
+    latest image only if can_type is true. If typing_status is refresh_once, call phone.screen once
+    to check for a delayed keyboard. Do not retap or try coordinates to work around a failed tap.
+    Check input_verification and the image. If different or
     unavailable, do not retype automatically. One line, up to 256 characters. No Return,
     passwords or keyboard taps. A keyboard can appear masked. Keep track of the request across apps.
     Inspect each tool result before continuing. There is no action count limit. The session expires in up to 3 minutes.
@@ -73,11 +77,11 @@ enum PilotControl {
             "distance": field("Optional integer length 100 to 500 along the gesture axis, in normalized units.", type: "number")
         ]
         var commands: [String: Any] = [
-            "phone.screen": tool(roaming ? "Refresh the app opened via phone.open. Before any image choose the app with phone.open first." :
+            "phone.screen": tool(roaming ? "Collect a pending input result or refresh the app opened via phone.open. Before any image choose the app with phone.open first." :
                 "For iPhone requests like “use my phone” or 「スマホ操作して」, use this when ready to act. You decide if clarification or confirmation is needed. Opens the selected app and returns its JPEG and frame ID.", [:]),
             "phone.path": tool("Prefer this for a known sequence of 1 to 20 navigation labels in one app to save time. Each label must be unique and visible at its step. Check path.status and the final screen.",
                 ["frame": frame, "labels": field("One string of exact labels in order, for example Stopwatch → Timers")]),
-            "phone.tap": tool("Tap one visible control by element number OR coordinates. Check input_performed and the new image.",
+            "phone.tap": tool("Tap one visible control by element number OR coordinates. Check input_performed. For typing_status refresh_once, call phone.screen once without retapping.",
                               ["frame": frame], optional: ["element": field("A visible control ID", type: "number"), "x": field("Left to right, 22 to 978", type: "number"),
                                "y": field("Top to bottom, 80 to 935, or 936 to 963 only for a visible tab caption" + (roaming ? " or text field" : ""), type: "number")]),
             "phone.swipe": tool("Scroll or page once, inspect the returned image, then continue. " + swipeDetails,
@@ -149,6 +153,15 @@ struct PilotObservation {
 
 enum PilotReply {
     case image(PilotObservation), finished, refused, chooseApp, ownerRequired, timeLimit
+    case interrupted(InputFailure), inputPending
+
+    enum InputFailure: String {
+        case field = "The text field could not be verified."
+        case stale = "The screen changed before the input."
+        case timeout = "The Runner did not respond in time."
+        case unknown = "An input may have run. Ask the owner to check the screen."
+        case stopped = "The screen session is no longer available."
+    }
 
     func message(id: String) -> [String: Any] {
         var result: [String: Any] = ["method": "link.result", "id": id]
@@ -180,6 +193,9 @@ enum PilotReply {
             if let remaining = current.remaining { payload["remaining_inputs"] = remaining }
             if let app = current.app { payload["app"] = app }
             if let canType = current.canType { payload["can_type"] = canType }
+            if let typing = current.details?.typing, !current.refreshed, current.canType != nil {
+                payload["typing_status"] = typing.rawValue
+            }
             if current.refreshed {
                 payload["input_performed"] = false
                 payload["reason"] = "screen_changed_before_input"
@@ -191,6 +207,13 @@ enum PilotReply {
             }
             result["ok"] = true
             result["payload"] = payload
+        case .inputPending:
+            result["ok"] = true
+            result["payload"] = ["input_pending": true,
+                                 "next": "Call phone.screen for the pending result. Do not repeat the input or issue another action."] as [String: Any]
+        case .interrupted(let reason):
+            result["ok"] = false
+            result["error"] = "Session ended. " + reason.rawValue + " Do not retry."
         case .timeLimit:
             result["ok"] = false
             result["error"] = "Session ended. Too little time to verify the next action. Earlier steps may have run. Ask the owner to check the phone. Do not retry."
@@ -209,5 +232,47 @@ enum PilotReply {
             result["error"] = "Not approved or stale frame. Do not retry."
         }
         return result
+    }
+}
+
+/// At most one locally executing input. A poll only waits on the existing
+/// operation, even when several SDK requests arrive before XCTest returns.
+@MainActor final class PilotPendingInput {
+    private var task: Task<Void, Never>?
+    private var result: Result<PilotReply, Error>?
+    private var wake: Task<Void, Never>?
+
+    init(operation: @escaping @MainActor () async throws -> PilotReply) {
+        task = Task { [weak self] in
+            do {
+                try Task.checkCancellation()
+                let reply = try await operation()
+                self?.result = .success(reply)
+            } catch { self?.result = .failure(error) }
+            self?.wake?.cancel()
+        }
+    }
+
+    func wait(interval: Duration = .seconds(12), committed: () throws -> Bool) async throws -> PilotReply {
+        let reportBy = ContinuousClock.now + interval
+        while true {
+            try Task.checkCancellation()
+            guard task != nil else { throw CancellationError() }
+            if let result {
+                task = nil
+                return try result.get()
+            }
+            if try committed(), .now >= reportBy { return .inputPending }
+            let tick = Task<Void, Never> { try? await Task.sleep(for: .milliseconds(250)) }
+            wake = tick
+            await tick.value
+            wake = nil
+        }
+    }
+
+    func cancel() {
+        task?.cancel()
+        task = nil
+        wake?.cancel()
     }
 }

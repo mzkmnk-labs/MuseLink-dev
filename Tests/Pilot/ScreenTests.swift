@@ -272,6 +272,17 @@ extension PilotTests {
             expectEqual((payload()["texts"] as? [Any])?.count, 0)
         }
 
+        image.canType = false
+        image.details = .init(typing: .waiting)
+        expectEqual(payload()["typing_status"] as? String, "refresh_once")
+        image.refreshed = true
+        expect(payload()["typing_status"] == nil)
+        for failure: PilotReply.InputFailure in [.field, .stale, .timeout, .unknown, .stopped] {
+            let reply = PilotReply.interrupted(failure).message(id: "terminal")
+            expectEqual(reply["ok"] as? Bool, false)
+            expect(reply["payload"] == nil)
+            expect((reply["error"] as? String)?.contains("Do not retry") == true)
+        }
         let denied = PilotReply.ownerRequired.message(id: "stop")
         expectEqual(denied["ok"] as? Bool, false)
         expect(denied["payload"] == nil)

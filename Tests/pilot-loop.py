@@ -23,10 +23,10 @@ BROWSE = ("--scroll", "--pages")
 STOPPED = ("--stop", "--leave", "--no-tab", *RESTRICTED)
 TRANSFER = {"--roam-scroll": ("--scroll", "RIVER", "SUMMIT", "up"),
             "--roam-pages": ("--pages", "FOREST", "OCEAN", "left")}
-ROAMING = (*TRANSFER, "--page-cycle", "--recover-tabs", "--path-tabs", "--idle-image", "--roam", "--move", "--refresh-field", "--many",
+ROAMING = (*TRANSFER, "--page-cycle", "--recover-tabs", "--path-tabs", "--idle-image", "--roam", "--move", "--refresh-field", "--late-field", "--pending-field", "--many",
            "--no-field", "--chat-exit", "--live-stop", "--home", "--roam-secure", "--missing")
 CONTROLS = ("--elements", "--path", "--partial", "--danger")
-WARMABLE = {"--page-cycle", "--roam", "--move", "--refresh-field", "--many", "--roam-secure", "--path-tabs", *TRANSFER, *CONTROLS}
+WARMABLE = {"--page-cycle", "--roam", "--move", "--refresh-field", "--late-field", "--pending-field", "--many", "--roam-secure", "--path-tabs", *TRANSFER, *CONTROLS}
 DECISIONS = ("--decline", "--confirm", "--unchanged", "--row")
 MODES = {"--normal", "--stale", "--handoff", *TABS, *BROWSE, *STOPPED, *DECISIONS, *ROAMING, *CONTROLS}
 
@@ -271,19 +271,42 @@ def multi_app(call, reader, mode, wait_for_chat=None):
         assert len(frames) == 2 and "TIMER" in values(rows)
         assert call("end", "phone.finish", {"frame": image["frame"], "outcome": "complete"})["ok"]
         return
-    if mode == "--refresh-field":
+    if mode in ("--refresh-field", "--late-field", "--pending-field"):
+        def input_result(key, tool, args):
+            reply = call(key, tool, args)
+            if mode == "--pending-field":
+                assert reply["ok"] and reply["payload"]["input_pending"] and "frame" not in reply["payload"]
+                # A second request must not enqueue or replay the input.
+                blocked = call(key + "-duplicate", tool, args)
+                assert blocked["ok"] and blocked["payload"]["input_pending"]
+                for n in range(25):
+                    reply = call(f"{key}-collect-{n}", "phone.screen", {})
+                    if not reply.get("payload", {}).get("input_pending"):
+                        break
+                else:
+                    raise AssertionError("Input stayed pending")
+            return observe(reply, "writer")
+
         image, _ = observe(call("open", "phone.open", {"app": "writer"}), "writer")
         assert image["can_type"] is False
         field, = [item for item in image["elements"] if item["role"] == "field"]
         args = {"frame": image["frame"], "element": field["id"]}
-        image, _ = observe(call("focus", "phone.tap", args), "writer")
-        assert image["input_performed"] and image["can_type"] is True
+        if mode == "--late-field":
+            args = {"frame": image["frame"], "x": field["x"] - 45, "y": field["y"]}
+        image, _ = input_result("focus", "phone.tap", args)
+        assert image["input_performed"]
+        if mode == "--late-field":
+            assert image["can_type"] is False and image["typing_status"] == "refresh_once"
+            (Path(sim("get_app_container", HOST + ".writer", "data")) / "tmp" / "show-keyboard").touch()
+            time.sleep(1)
+        else:
+            assert image["can_type"] and image["typing_status"] == "ready"
         image, _ = observe(call("refresh", "phone.screen", {}), "writer")
         moved, = [item for item in image["elements"] if item["role"] == "field"]
         assert moved["id"] == field["id"] and field["y"] - moved["y"] > 150
-        assert image["can_type"] is True
+        assert image["can_type"] and image["typing_status"] == "ready"
         args = {"frame": image["frame"], "text": "東京駅"}
-        image, rows = observe(call("type", "phone.type", args), "writer")
+        image, rows = input_result("type", "phone.type", args)
         assert image["input_performed"] and image["can_type"] is False
         assert image["input_verification"] == "matched" and "STATION" in values(rows)
         check_metadata(image, "東京駅")
@@ -349,7 +372,8 @@ def multi_app(call, reader, mode, wait_for_chat=None):
         assert len(frames) == 11 and "DONE" in values(rows)
     else:
         image, _ = observe(call("writer", "phone.open", {"app": "writer"}), "writer")
-        assert not call("unfocused", "phone.type", {"frame": image["frame"], "text": "NO"})["ok"]
+        stopped = call("unfocused", "phone.type", {"frame": image["frame"], "text": "NO"})
+        assert not stopped["ok"] and "text field" in stopped["error"] and "Do not retry" in stopped["error"]
         return
     assert call("end", "phone.finish", {"frame": image["frame"], "outcome": "complete"})["ok"]
 
@@ -586,13 +610,24 @@ def verify_journal(container, started, mode):
                     expected, images, result = {
                         **{name: (3, 5, "U13") for name in TRANSFER},
                         "--live-stop": (0, 1, "U14"), "--page-cycle": (6, 7, "U13"),
-                        "--refresh-field": (2, 4, "U13"),
+                        "--pending-field": (2, 4, "U13"),
+                        "--refresh-field": (2, 4, "U13"), "--late-field": (2, 4, "U13"),
                         "--missing": (0, 0, "U61"), "--move": (2, 5, "U13"), "--home": (0, 1, "U44"),
                         "--roam": (2, 4, "U13"), "--many": (7, 11, "U13"), "--no-field": (0, 1, "U62"),
                         "--recover-tabs": (2, 3, "U13"), "--path-tabs": (2, 2, "U13"),
                         "--idle-image": (0, 1, "M42"),
                         "--chat-exit": (0, 0, "U44"), "--roam-secure": (0, 0, "U23"),
                     }[mode]
+                    if mode == "--late-field":
+                        assert recent.count("U83") == recent.count("U78") == recent.count("U77") == 1
+                        assert recent.index("U78") < recent.index("U77") < recent.index("U60")
+                    if mode == "--refresh-field":
+                        assert recent.count("U82") == 1 and recent.count("U77") == 2
+                    if mode == "--pending-field":
+                        assert recent.count("U84") >= 2 and recent.count("U85") == recent.count("U84")
+                        assert recent.count("U82") == 1 and recent.count("U60") == 1
+                    if mode == "--chat-exit":
+                        assert recent[-2:] == ["U81", "U44"]
                     if mode == "--live-stop":
                         assert "U40" in recent and "U39" not in recent
                         assert not {"U15", "U09", "U10", "U13", "U44"}.intersection(recent)
@@ -617,8 +652,8 @@ def verify_journal(container, started, mode):
                     opens = {"--move": 3, "--roam": 2, "--chat-exit": 0}.get(mode, 2 if mode in TRANSFER else 1)
                     assert recent.count("U59") == opens
                     assert recent.count("U63") == recent.count("U59") - int(mode == "--missing")
-                    assert recent.count("U60") == int(mode in ("--roam", "--move", "--refresh-field", "--no-field", *TRANSFER))
-                    if mode in ("--roam", "--move", "--refresh-field", *TRANSFER):
+                    assert recent.count("U60") == int(mode in ("--roam", "--move", "--refresh-field", "--late-field", "--pending-field", "--no-field", *TRANSFER))
+                    if mode in ("--roam", "--move", "--refresh-field", "--late-field", "--pending-field", *TRANSFER):
                         assert recent.count("U74") == 1 and not {"U75", "U76"}.intersection(recent)
                     assert recent[-1] == result
                     if result == "U13":
@@ -739,6 +774,8 @@ def exercise(mode, *, install=True, warm=False, method="coordinates"):
              for name in ("chat", "writer")]
     for item in modes:
         item.write_text(mode)
+    if mode == "--late-field":
+        modes[1].with_name("show-keyboard").unlink(missing_ok=True)
     if mode in ("--tabs", "--budget", "--secure", "--alert"):
         # The owner checks the initial tab or blocked state before starting.
         sim("launch", HOST + ".board")
@@ -749,6 +786,10 @@ def exercise(mode, *, install=True, warm=False, method="coordinates"):
     wake.unlink(missing_ok=True)
     if mode == "--recover-tabs":
         wake.touch()
+    short = container / "tmp" / "short-report"
+    short.unlink(missing_ok=True)
+    if mode == "--pending-field":
+        short.touch()
     automatic = container / "tmp" / "multi-app"
     automatic.unlink(missing_ok=True)
     if mode in ROAMING:

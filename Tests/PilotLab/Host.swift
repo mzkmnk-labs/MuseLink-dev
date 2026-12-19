@@ -19,7 +19,10 @@ import SwiftUI
                 try? await Task.sleep(for: .milliseconds(650))
                 let flag = FileManager.default.temporaryDirectory.appendingPathComponent("multi-app")
                 let automatic = FileManager.default.fileExists(atPath: flag.path)
-                owner = PilotSession(target: automatic ? nil : .board, steps: [], offer: ticket, journal: Journal(), dismissed: {})
+                let simulate = flag.deletingLastPathComponent().appendingPathComponent("short-report")
+                let short = FileManager.default.fileExists(atPath: simulate.path)
+                owner = PilotSession(target: automatic ? nil : .board, steps: [], offer: ticket, journal: Journal(),
+                                     reportDelay: short ? .milliseconds(100) : .seconds(12), dismissed: {})
                 _ = owner?.present()
             }
             .onChange(of: phase) { _, next in
@@ -98,7 +101,7 @@ enum PairingVault {
                 for packet in try channel.reportPilot(reply, for: id) { try send(packet) }
                 switch reply {
                 case .image: report(.pilotSent)
-                case .finished, .ownerRequired, .timeLimit: finished = true
+                case .finished, .ownerRequired, .timeLimit, .interrupted: finished = true
                 default: break
                 }
             }

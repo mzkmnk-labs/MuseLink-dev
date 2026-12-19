@@ -300,7 +300,7 @@ enum PilotPacket: Codable, Equatable {
     case captureFromMuse, wrongSource
     case automatic, showMuse, museReady, open(String?, String), appReady, appUnavailable, noField
     case preview(String, Data, changed: Bool?, words: [PilotWord]?, canType: Bool? = nil, details: PilotDetails? = nil)
-    case refreshed(String, Data, nearInput: Bool, words: [PilotWord]?)
+    case refreshed(String, Data, nearInput: Bool, words: [PilotWord]?, details: PilotDetails? = nil)
     case perform(String, PilotMotion, expected: PilotElement? = nil)
     case ownerRequired
     case prepared, commit, inputReturned, cancel, unsafeScreen, changedScreen, leftApp, expired

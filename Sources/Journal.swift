@@ -92,6 +92,15 @@ enum Mark: String, Codable, CaseIterable {
     case pilotTypedMatch = "U74"
     case pilotTypedOther = "U75"
     case pilotTypedUnknown = "U76"
+    case pilotFieldReady = "U77"
+    case pilotFieldPending = "U78"
+    case pilotKeyboardMissing = "U79"
+    case pilotFieldUnverified = "U80"
+    case pilotBeforeOpen = "U81"
+    case pilotElementTap = "U82"
+    case pilotCoordinateTap = "U83"
+    case pilotInputPending = "U84"
+    case pilotCollect = "U85"
 }
 
 struct Entry: Codable, Equatable {
@@ -143,7 +152,22 @@ struct Entry: Codable, Equatable {
         changed?()
     }
 
-    var latestSession: [Entry] {
+    var latestSession: [Entry] { session(in: entries[...]) }
+
+    /// A new Runner launch can end in Muse without opening any app. Let
+    /// the owner explicitly copy the earlier attempt that involved an app.
+    var earlierAttempt: [Entry] {
+        guard let launch = entries.firstIndex(where: { $0.code == .pilotLaunch }) else { return [] }
+        var older = entries[(launch + 1)...]
+        while let start = older.firstIndex(where: { $0.code == .pilotLaunch }) {
+            let attempt = session(in: older)
+            if attempt.contains(where: { $0.code == .pilotOpen || $0.code == .pilotFrame }) { return attempt }
+            older = entries[(start + 1)...]
+        }
+        return []
+    }
+
+    private func session(in entries: ArraySlice<Entry>) -> [Entry] {
         guard let first = entries.firstIndex(where: { [.pilotLaunch, .pilotInterrupted].contains($0.code) })
         else { return [] }
         // A process interruption belongs to the previous session, even
@@ -153,11 +177,11 @@ struct Entry: Codable, Equatable {
             return Array(entries[first...prior])
         }
         var last = first
-        while last > 0, let ms = entries[last - 1].ms, ms >= (entries[last].ms ?? 0) { last -= 1 }
+        while last > entries.startIndex, let ms = entries[last - 1].ms, ms >= (entries[last].ms ?? 0) { last -= 1 }
         return Array(entries[last...first])
     }
 
-    func report(build: String, system: String) -> String {
+    func report(build: String, system: String, earlier: Bool = false) -> String {
         let safe = { (s: String) in
             s.range(of: #"\A[0-9]{1,12}(\.[0-9]{1,12}){0,3}\z"#, options: .regularExpression) == nil ? "?" : s
         }
@@ -167,7 +191,7 @@ struct Entry: Codable, Equatable {
         #endif
         let date = ISO8601DateFormatter()
         date.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        for entry in latestSession.reversed() {
+        for entry in (earlier ? earlierAttempt : latestSession).reversed() {
             let timestamp = date.string(from: Date(timeIntervalSince1970: Double(entry.at) / 1000))
             let elapsed = entry.ms.map { " \($0)ms" } ?? ""
             lines.append("\(timestamp) \(entry.code.rawValue)\(elapsed)")

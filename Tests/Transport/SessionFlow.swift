@@ -26,6 +26,10 @@ enum PairingVault {
             switch command {
         case .ownerRequired, .path, .element: return .refused
             case .screen:
+                if scenario == "pending" {
+                    screens += 1
+                    return screens == 1 ? .inputPending : .interrupted(.unknown)
+                }
                 precondition(marks.last == (screens == 0 ? .live : .pilotSent))
                 screens += 1
                 precondition(screens <= 2)
@@ -57,7 +61,7 @@ enum PairingVault {
         }
         do {
             try await run.value
-            precondition(scenario == "ordered")
+            precondition(scenario == "ordered" || (scenario == "pending" && screens == 2))
         } catch is CancellationError {
             precondition(scenario == "cancel")
         } catch LinkFailure.stopped(let code) {

@@ -55,6 +55,14 @@ async def exchange(socket, scenario):
         return
     await send({"id": registration["id"], "ok": scenario != "rejected"},
                status=403 if scenario == "denied" else 200)
+    if scenario == "pending":
+        await send(invoke("first"))
+        waiting = await message()
+        assert waiting["ok"] and waiting["payload"]["input_pending"]
+        await send(invoke("collect"), invoke("after"))
+        terminal = await message()
+        assert terminal["id"] == "collect" and not terminal["ok"]
+        assert "Do not retry" in terminal["error"] and "payload" not in terminal
     if scenario == "unpaired":
         await send({"event": "link.unpaired"})
     if scenario in ("ordered", "live-drop"):
@@ -120,6 +128,7 @@ async def verify(client, scenario, ending):
 async def main(client):
     for name, marks in {
         "ordered": "M00 U12 U12 M51",
+        "pending": "M00",
         "cancel": "M00",
         "routed-drop": "M33",
         "live-drop": "M00 U12 U12 M33",

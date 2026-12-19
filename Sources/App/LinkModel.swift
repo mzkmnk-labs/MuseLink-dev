@@ -157,10 +157,12 @@ import UniformTypeIdentifiers
     var latest: [Entry] { journal.latestSession }
     func clear() { journal.clear() }
 
-    func copySession() {
-        guard !latest.isEmpty else { return }
+    var hasEarlierAttempt: Bool { !journal.earlierAttempt.isEmpty }
+
+    func copySession(earlier: Bool = false) {
+        guard earlier ? hasEarlierAttempt : !latest.isEmpty else { return }
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
-        let report = journal.report(build: build, system: UIDevice.current.systemVersion)
+        let report = journal.report(build: build, system: UIDevice.current.systemVersion, earlier: earlier)
         UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: report]], options: [
             .localOnly: true, .expirationDate: Date().addingTimeInterval(300)
         ])
