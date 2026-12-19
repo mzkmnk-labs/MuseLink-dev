@@ -6,6 +6,7 @@
 "Activity" = "Activity";
 "Add the device in Muse" = "Add the device in Muse";
 "All saved event codes and times will be deleted from this iPhone." = "All saved event codes and times will be deleted from this iPhone.";
+"App alert detected" = "App alert detected";
 "App handoff" = "App handoff";
 "App opened" = "App opened";
 "App" = "App";
@@ -13,6 +14,7 @@
 "Ask in Muse" = "Ask in Muse";
 "Asking Muse to wake up" = "Asking Muse to wake up";
 "Background time checked" = "Background time checked";
+"Blocked another action while waiting" = "Blocked another action while waiting";
 "Calculator" = "Calculator";
 "Calendar" = "Calendar";
 "Check gadget permissions and pairing in Muse." = "Check gadget permissions and pairing in Muse.";
@@ -41,6 +43,7 @@
 "Copy earlier app attempt" = "Copy earlier app attempt";
 "Copy latest session" = "Copy latest session";
 "Couldn’t open the app" = "Couldn’t open the app";
+"Couldn’t prepare a portrait image" = "Couldn’t prepare a portrait image";
 "Couldn’t reach Muse. Check your internet connection and try again." = "Couldn’t reach Muse. Check your internet connection and try again.";
 "Couldn’t read the pairing file" = "Couldn’t read the pairing file";
 "Couldn’t update Keychain" = "Couldn’t update Keychain";
@@ -65,6 +68,7 @@
 "Invalid pairing file" = "Invalid pairing file";
 "Keep manual mode" = "Keep manual mode";
 "Keep the phone upright and the screen still. Check for permission prompts or password fields." = "Keep the phone upright and the screen still. Check for permission prompts or password fields.";
+"Keyboard mask could not be verified" = "Keyboard mask could not be verified";
 "Keyboard not detected" = "Keyboard not detected";
 "Keychain unavailable" = "Keychain unavailable";
 "Labels to tap" = "Labels to tap";
@@ -99,6 +103,7 @@
 "Navigation sequence started" = "Navigation sequence started";
 "No activity yet" = "No activity yet";
 "No change was detected after the action. MuseLink stopped without retrying." = "No change was detected after the action. MuseLink stopped without retrying.";
+"No verified field for this tap" = "No verified field for this tap";
 "No screen change detected" = "No screen change detected";
 "No text was entered. The tapped field could not be verified." = "No text was entered. The tapped field could not be verified.";
 "Not paired" = "Not paired";
@@ -127,6 +132,7 @@
 "Previous session interrupted" = "Previous session interrupted";
 "Recent events" = "Recent events";
 "Reconnecting to Muse" = "Reconnecting to Muse";
+"Reduced the masked image for sharing" = "Reduced the masked image for sharing";
 "Refreshing access" = "Refreshing access";
 "Reopen MusePilot-Runner" = "Reopen MusePilot-Runner";
 "Request refused" = "Request refused";
@@ -134,17 +140,22 @@
 "Review this action yourself" = "Review this action yourself";
 "Run the pairing tool" = "Run the pairing tool";
 "Runner connected" = "Runner connected";
+"Runner is activating the app" = "Runner is activating the app";
+"Runner is starting the input" = "Runner is starting the input";
 "Runner opened" = "Runner opened";
 "Say “Use my phone. Open Clock and show the stopwatch. Don’t start it.” Stay in Muse while it connects." = "Say “Use my phone. Open Clock and show the stopwatch. Don’t start it.” Stay in Muse while it connects.";
 "Screen change detected" = "Screen change detected";
 "Screen check failed" = "Screen check failed";
+"Screen did not settle" = "Screen did not settle";
 "Screen read" = "Screen read";
 "Screen rechecked" = "Screen rechecked";
 "Screen shared with Muse" = "Screen shared with Muse";
 "Screens checked after an action · %lld" = "Screens checked after an action · %lld";
+"Secure field detected" = "Secure field detected";
 "See the session log in MuseLink for details." = "See the session log in MuseLink for details.";
 "Select MG-mac, then press Return on the Mac when it asks you to confirm. Approve only your own request." = "Select MG-mac, then press Return on the Mac when it asks you to confirm. Approve only your own request.";
 "Send muse-pairing.json to your iPhone privately. Import it here, then delete any extra copies. Never share the file." = "Send muse-pairing.json to your iPhone privately. Import it here, then delete any extra copies. Never share the file.";
+"Sent pending status to Muse" = "Sent pending status to Muse";
 "Session ended" = "Session ended";
 "Session stopped" = "Session stopped";
 "Session timed out" = "Session timed out";
@@ -166,8 +177,11 @@
 "Stop session" = "Stop session";
 "Stop" = "Stop";
 "Stopwatch → Timers" = "Stopwatch → Timers";
+"System alert detected" = "System alert detected";
 "Tell Muse “Use my phone” and what you want to do in %@. Return here right away." = "Tell Muse “Use my phone” and what you want to do in %@. Return here right away.";
+"Text field check expired" = "Text field check expired";
 "Text field not verified" = "Text field not verified";
+"Text field or focus is ambiguous" = "Text field or focus is ambiguous";
 "Text field ready" = "Text field ready";
 "Text recognition timed out before the next action." = "Text recognition timed out before the next action.";
 "Text recognition unavailable" = "Text recognition unavailable";
@@ -179,6 +193,7 @@
 "The screen changed after the action. Check the result in the app." = "The screen changed after the action. Check the result in the app.";
 "The screen changed before the next action, so it was canceled." = "The screen changed before the next action, so it was canceled.";
 "The session timed out." = "The session timed out.";
+"The tapped field no longer matches" = "The tapped field no longer matches";
 "This removes the pairing from this iPhone and turns off automatic sessions. To revoke access, also remove the device in Muse." = "This removes the pairing from this iPhone and turns off automatic sessions. To revoke access, also remove the device in Muse.";
 "This session no longer accepts commands." = "This session no longer accepts commands.";
 "Too little time was left to verify the next action. Try a shorter request." = "Too little time was left to verify the next action. Try a shorter request.";
@@ -201,7 +216,7 @@
 "Waiting for Muse" = "Waiting for Muse";
 "Waiting for a request" = "Waiting for a request";
 "Waiting for the input result" = "Waiting for the input result";
-"Waiting for the keyboard" = "Waiting for the keyboard";
+"Waiting for the field or keyboard" = "Waiting for the field or keyboard";
 "Waiting for your request in Muse" = "Waiting for your request in Muse";
 "Waiting in Muse" = "Waiting in Muse";
 "Watch the screen" = "Watch the screen";

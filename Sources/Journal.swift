@@ -37,6 +37,7 @@ enum Mark: String, Codable, CaseIterable {
     case pilotSwipe = "U17"
     case pilotWaiting = "U18"
     case pilotHandoff = "U19"
+    case pilotActivating = "U20"
     case pilotTimeout = "U21"
     case pilotLost = "U22"
     case pilotUnsafe = "U23"
@@ -101,17 +102,43 @@ enum Mark: String, Codable, CaseIterable {
     case pilotCoordinateTap = "U83"
     case pilotInputPending = "U84"
     case pilotCollect = "U85"
+    case pilotSystemAlert = "U86"
+    case pilotAppAlert = "U87"
+    case pilotSecureField = "U88"
+    case pilotKeyboardMask = "U89"
+    case pilotImageFailed = "U90"
+    case pilotUnstable = "U91"
+    case pilotReduced = "U92"
+    case pilotFieldMissing = "U93"
+    case pilotFieldAmbiguous = "U94"
+    case pilotFieldChanged = "U95"
+    case pilotFieldExpired = "U96"
+    case pilotPendingSent = "U97"
+    case pilotPendingBlocked = "U98"
+    case pilotDispatching = "U99"
 }
 
 struct Entry: Codable, Equatable {
     let at: Int64
     let code: Mark
     let ms: Int?
+    // Only the launch marker can carry numeric versions. A previous
+    // attempt may have run before the app or OS was updated.
+    let build: String?
+    let system: String?
 
-    init(_ code: Mark, ms: Int? = nil, at: Date = Date()) {
+    init(_ code: Mark, ms: Int? = nil, at: Date = Date(), build: String? = nil, system: String? = nil) {
         self.at = Int64(at.timeIntervalSince1970 * 1000)
         self.code = code
         self.ms = ms
+        self.build = code == .pilotLaunch ? Self.version(build) : nil
+        self.system = code == .pilotLaunch ? Self.version(system) : nil
+    }
+
+    static func version(_ value: String?) -> String? {
+        guard let value, value.range(of: #"\A[0-9]{1,12}(\.[0-9]{1,12}){0,3}\z"#, options: .regularExpression) != nil
+        else { return nil }
+        return value
     }
 }
 
@@ -181,17 +208,18 @@ struct Entry: Codable, Equatable {
         return Array(entries[last...first])
     }
 
-    func report(build: String, system: String, earlier: Bool = false) -> String {
-        let safe = { (s: String) in
-            s.range(of: #"\A[0-9]{1,12}(\.[0-9]{1,12}){0,3}\z"#, options: .regularExpression) == nil ? "?" : s
-        }
-        var lines = ["MuseLink / build \(safe(build)) / iOS \(safe(system))"]
+    func report(earlier: Bool = false) -> String {
+        let attempt = earlier ? earlierAttempt : latestSession
+        let launch = attempt.last(where: { $0.code == .pilotLaunch })
+        let build = Entry.version(launch?.build) ?? "?"
+        let system = Entry.version(launch?.system) ?? "?"
+        var lines = ["MuseLink / build \(build) / iOS \(system)"]
         #if targetEnvironment(simulator)
         lines[0] += " / simulator"
         #endif
         let date = ISO8601DateFormatter()
         date.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        for entry in (earlier ? earlierAttempt : latestSession).reversed() {
+        for entry in attempt.reversed() {
             let timestamp = date.string(from: Date(timeIntervalSince1970: Double(entry.at) / 1000))
             let elapsed = entry.ms.map { " \($0)ms" } ?? ""
             lines.append("\(timestamp) \(entry.code.rawValue)\(elapsed)")

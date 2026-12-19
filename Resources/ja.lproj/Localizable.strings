@@ -6,6 +6,7 @@
 "Activity" = "履歴";
 "Add the device in Muse" = "Museでデバイスを追加";
 "All saved event codes and times will be deleted from this iPhone." = "このiPhoneに保存されたすべてのイベントコードと記録時刻を削除します。";
+"App alert detected" = "アプリのアラートを検出";
 "App handoff" = "アプリを切り替え";
 "App opened" = "アプリの起動を確認";
 "App" = "アプリ";
@@ -13,6 +14,7 @@
 "Ask in Muse" = "Museに依頼する";
 "Asking Muse to wake up" = "Museに起動を依頼中";
 "Background time checked" = "バックグラウンド実行時間を確認";
+"Blocked another action while waiting" = "結果を待つ間、別の操作をブロック";
 "Calculator" = "計算機";
 "Calendar" = "カレンダー";
 "Check gadget permissions and pairing in Muse." = "Museでガジェットの許可と連携状態を確認してください。";
@@ -41,6 +43,7 @@
 "Copy earlier app attempt" = "前回のアプリ操作ログをコピー";
 "Copy latest session" = "直近のログをコピー";
 "Couldn’t open the app" = "アプリを開けませんでした";
+"Couldn’t prepare a portrait image" = "縦向きの画面画像を用意できませんでした";
 "Couldn’t reach Muse. Check your internet connection and try again." = "Museに接続できません。インターネット接続を確認してからお試しください。";
 "Couldn’t read the pairing file" = "登録ファイルを読み込めませんでした";
 "Couldn’t update Keychain" = "キーチェーンを更新できませんでした";
@@ -65,6 +68,7 @@
 "Invalid pairing file" = "登録ファイルが無効です";
 "Keep manual mode" = "手動のままにする";
 "Keep the phone upright and the screen still. Check for permission prompts or password fields." = "確認ダイアログやパスワード欄がないか、画面が縦向きで安定しているか確認してください。";
+"Keyboard mask could not be verified" = "キーボードを隠せるか確認できませんでした";
 "Keyboard not detected" = "キーボードを検出できませんでした";
 "Keychain unavailable" = "キーチェーンを利用できません";
 "Labels to tap" = "タップする文字";
@@ -99,6 +103,7 @@
 "Navigation sequence started" = "連続操作を開始";
 "No activity yet" = "履歴はありません";
 "No change was detected after the action. MuseLink stopped without retrying." = "入力後の変化がわからなかったため、再試行せずに終了しました。";
+"No verified field for this tap" = "タップした場所の入力欄を確認できませんでした";
 "No screen change detected" = "画面の変化を確認できませんでした";
 "No text was entered. The tapped field could not be verified." = "タップした入力欄を確認できなかったため、文字は入力していません。";
 "Not paired" = "未登録";
@@ -127,6 +132,7 @@
 "Previous session interrupted" = "前のセッションが中断されました";
 "Recent events" = "最近のイベント";
 "Reconnecting to Muse" = "Museに再接続中";
+"Reduced the masked image for sharing" = "マスク済みの画像を共有用に縮小";
 "Refreshing access" = "認証情報を更新中";
 "Reopen MusePilot-Runner" = "MusePilot-Runnerを開き直してください";
 "Request refused" = "依頼が拒否されました";
@@ -134,17 +140,22 @@
 "Review this action yourself" = "ご本人の操作が必要です";
 "Run the pairing tool" = "登録ツールを実行";
 "Runner connected" = "Runnerに接続";
+"Runner is activating the app" = "Runnerが対象アプリを起動中";
+"Runner is starting the input" = "Runnerが操作を開始";
 "Runner opened" = "Runnerを起動";
 "Say “Use my phone. Open Clock and show the stopwatch. Don’t start it.” Stay in Muse while it connects." = "「スマホ操作して。時計でストップウォッチを表示して。開始はしないで」と伝え、Museを開いたままお待ちください。";
 "Screen change detected" = "画面の変化を確認";
 "Screen check failed" = "画面の確認に失敗";
+"Screen did not settle" = "画面が安定しませんでした";
 "Screen read" = "画面を読み取り";
 "Screen rechecked" = "画面を再確認";
 "Screen shared with Muse" = "Museに画面を送信";
 "Screens checked after an action · %lld" = "入力後の画面を確認した回数　%lld回";
+"Secure field detected" = "保護された入力欄を検出";
 "See the session log in MuseLink for details." = "詳しい経過はMuseLinkの「ログ」で確認できます。";
 "Select MG-mac, then press Return on the Mac when it asks you to confirm. Approve only your own request." = "MG-macを選び、Macで確認を求められたらReturnを押します。自分で始めた接続だけを許可してください。";
 "Send muse-pairing.json to your iPhone privately. Import it here, then delete any extra copies. Never share the file." = "muse-pairing.jsonを自分のiPhoneに直接送り、この画面で読み込んだら余分なコピーを削除します。ほかの人には渡さないでください。";
+"Sent pending status to Muse" = "操作結果を待機中とMuseに通知";
 "Session ended" = "操作を終了しました";
 "Session stopped" = "操作を止めました";
 "Session timed out" = "セッションがタイムアウトしました";
@@ -166,8 +177,11 @@
 "Stop session" = "停止する";
 "Stop" = "停止";
 "Stopwatch → Timers" = "ストップウォッチ → タイマー";
+"System alert detected" = "システムのアラートを検出";
 "Tell Muse “Use my phone” and what you want to do in %@. Return here right away." = "Museに「スマホ操作して」と%@での依頼を伝え、返事を待たずにここへ戻ってください。";
+"Text field check expired" = "入力欄の確認期限が切れました";
 "Text field not verified" = "入力欄を確認できませんでした";
+"Text field or focus is ambiguous" = "入力欄またはフォーカスを特定できません";
 "Text field ready" = "入力欄を確認";
 "Text recognition timed out before the next action." = "文字の読み取りが時間切れになったため、次の入力を止めました。";
 "Text recognition unavailable" = "文字を認識できませんでした";
@@ -179,6 +193,7 @@
 "The screen changed after the action. Check the result in the app." = "入力の後に表示が変わりました。最後の画面を確認してください。";
 "The screen changed before the next action, so it was canceled." = "直前の画面と一致しないため、次の入力を取り消しました。";
 "The session timed out." = "操作の有効時間が過ぎました。";
+"The tapped field no longer matches" = "タップした入力欄と一致しません";
 "This removes the pairing from this iPhone and turns off automatic sessions. To revoke access, also remove the device in Muse." = "このiPhoneの登録を消して自動開始を無効にします。アクセスを取り消すには、Muse側でもデバイスを削除してください。";
 "This session no longer accepts commands." = "新しい指示は受け付けません。";
 "Too little time was left to verify the next action. Try a shorter request." = "結果を確認できる時間が足りないため、次の入力前に止めました。依頼を短く区切ってください。";
@@ -201,7 +216,7 @@
 "Waiting for Muse" = "Museの応答待ち";
 "Waiting for a request" = "依頼待ち";
 "Waiting for the input result" = "操作結果を待機中";
-"Waiting for the keyboard" = "キーボードの表示待ち";
+"Waiting for the field or keyboard" = "入力欄またはキーボードの表示待ち";
 "Waiting for your request in Muse" = "Museからの依頼を待っています";
 "Waiting in Muse" = "Museで待機中";
 "Watch the screen" = "画面を見守る";

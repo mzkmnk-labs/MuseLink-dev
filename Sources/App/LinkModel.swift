@@ -32,7 +32,10 @@ import UniformTypeIdentifiers
         automatic = optedIn
         policy = LaunchPolicy(hasOffer: ticket != nil, supported: PilotFeatures.roaming,
                               paired: linked, optedIn: optedIn)
-        if ticket != nil { journal.add(Entry(.pilotLaunch)) }
+        if ticket != nil {
+            let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+            journal.add(Entry(.pilotLaunch, build: build, system: UIDevice.current.systemVersion))
+        }
         entries = journal.entries
         journal.changed = { [weak self] in
             guard let self else { return }
@@ -161,8 +164,7 @@ import UniformTypeIdentifiers
 
     func copySession(earlier: Bool = false) {
         guard earlier ? hasEarlierAttempt : !latest.isEmpty else { return }
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
-        let report = journal.report(build: build, system: UIDevice.current.systemVersion, earlier: earlier)
+        let report = journal.report(earlier: earlier)
         UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: report]], options: [
             .localOnly: true, .expirationDate: Date().addingTimeInterval(300)
         ])
