@@ -104,7 +104,7 @@ extension Mark {
         case .pilotInterrupted: String(localized: "Previous session interrupted")
         case .pilotWaiting, .pilotHandoff, .pilotMuseReady, .pilotOpenForConnection:
             String(localized: "Waiting in Muse")
-        case .pilotLost, .pilotBusy, .pilotVersion: String(localized: "Reopen MusePilot-Runner")
+        case .pilotLost, .pilotBusy, .pilotVersion: String(localized: "Reopen MuseMouse")
         case .pilotUnsafe, .pilotStale, .pilotWrongSource, .pilotInvalid, .pilotRejected, .pilotNoMatch:
             String(localized: "Screen check failed")
         case .pilotUnchanged: String(localized: "No screen change detected")

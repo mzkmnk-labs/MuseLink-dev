@@ -2,7 +2,7 @@
 
 [日本語](setup.ja.md) · [Project overview](../README.md)
 
-Use a development iPhone you own and can supervise. A Mac prepares two local builds and handles initial Muse registration. Once paired, open **MusePilot-Runner** on the phone to start a session. The Mac can be disconnected. You may need it again to renew signing, update both builds or repeat setup.
+Use a development iPhone you own and can supervise. A Mac prepares two local builds and handles initial Muse registration. After setup, open **MuseMouse** (the Runner) on the phone to start a session. The Mac can be disconnected. You may need it again to renew signing, update both builds or repeat setup.
 
 **Before starting a session**, close private screens, hide notification previews and finish first-run prompts in the apps you intend to use. Muse can receive screenshots of the apps it opens, including text and notifications. It can interact with other apps without asking you before each input. Go to the Home Screen to stop. Stopping cannot undo a tap, swipe or message already sent.
 
@@ -24,13 +24,13 @@ open MuseMouse.xcodeproj
 
 Sign in to your Apple Account in Xcode. A **Personal Team** can provide free development signing for personal device testing and requires periodic reprovisioning. A paid team needs permission to sign for the device and each bundle ID below. Neither account type guarantees that Xcode can provision the standalone UI test runner on your device. See [Apple's account overview](https://developer.apple.com/help/account/basics/about-your-developer-account) and [device setup](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).
 
-The default build embeds **MuseProgress** inside MuseMouse. The Live Activity shows **Working** or **Waiting**, a countdown and **Stop**. **Out of time** means the displayed allowance has run out. If the previous session was interrupted, the next start reminds you to check the result. Nothing resumes automatically. You still install just two apps.
+The default build embeds **MuseProgress** inside MuseMouse Settings. The Live Activity shows **Working** or **Waiting**, a countdown and **Stop**. **Out of time** means the displayed allowance has run out. If the previous session was interrupted, the next start reminds you to check the result. Nothing resumes automatically. You still install just two apps.
 
 | Target | Development profile for your iPhone |
 | --- | --- |
-| MuseMouse | `<base>` |
+| MuseMouse (MuseMouse Settings) | `<base>` |
 | MuseProgress | `<base>.progress` |
-| MusePilot | `<base>.pilot.xctrunner` for the Runner, which embeds the `<base>.pilot` test bundle |
+| MusePilot (MuseMouse) | `<base>.pilot.xctrunner` for the Runner, which embeds the `<base>.pilot` test bundle |
 
 1. Pick a unique reverse-DNS base bundle ID you control. In the generated project's Build Settings, set `MUSELINK_BUNDLE_ID` for all configurations. The project default `dev.muselink.ios` is for development builds. Keep the same base ID and team for updates.
 2. In **Signing & Capabilities**, select the same development team for each target. Enable automatic signing if you want Xcode to create or renew these profiles.
@@ -57,9 +57,20 @@ Copy the full iPhone identifier from Xcode's Devices and Simulators window. Get 
 )
 ```
 
-The installer regenerates the project and builds both apps with existing local development signing. It checks the signatures, bundle IDs and profiles of both apps and, by default, MuseProgress before installing or updating **MuseMouse** and **MusePilot-Runner** on the selected iPhone. It never selects a device by name, requests portal updates or launches either app. Look for two `I14` messages. The installs happen sequentially. If only one succeeds, resolve the error and install the matching pair before starting a session.
+The installer regenerates the project and builds both apps with existing local development signing. It checks the signatures, bundle IDs and profiles of both apps and, by default, MuseProgress before installing or updating **MuseMouse Settings** and **MuseMouse** on the selected iPhone. It never selects a device by name, requests portal updates or launches either app. Look for two `I14` messages. The installs happen sequentially. If only one succeeds, resolve the error and install the matching pair before starting a session.
 
-**Optional local check** — Open MusePilot-Runner before pairing. MuseMouse starts in **On this device** mode. Select **Clock**, tap the **Stopwatch → Timers** example to fill in the labels, then tap **Start** within 90 seconds. If your Clock app uses another language, enter its actual tab labels separated by `→`. Allow local network access for the connection on this phone if prompted. Watch for the Clock tabs to change. This checks the runner without sending screenshots to Muse.
+### Which app should I open?
+
+| Use | Display name and icon requested by the build | Previous name / build product |
+| --- | --- | --- |
+| Start a session | **MuseMouse** · cursor | MusePilot-Runner · `MusePilot-Runner.app` |
+| Pair, change modes or view activity | **MuseMouse Settings** · gear with a cursor | MuseMouse · `MuseMouse.app` |
+
+On an update, check both apps before starting. The build now assigns the cursor to the Runner. The actual Home Screen labels and icons need confirmation on a development-signed iPhone. The Runner may have a suffix such as `-Runner`. If unsure, check the full names in the App Library before tapping.
+
+To keep just the start icon on the Home Screen, touch and hold **MuseMouse Settings**, choose **Remove App → Remove from Home Screen** and keep both apps installed. Swipe left past the last Home Screen and search the App Library for **MuseMouse Settings**. Opening it or importing a pairing file never starts a session.
+
+**Optional local check** — Open MuseMouse before pairing. MuseMouse Settings starts in **On this device** mode. Select **Clock**, tap the **Stopwatch → Timers** example to fill in the labels, then tap **Start** within 90 seconds. If your Clock app uses another language, enter its actual tab labels separated by `→`. Allow local network access for the connection on this phone if prompted. Watch for the Clock tabs to change. This checks the runner without sending screenshots to Muse.
 
 ## 4. Register with Muse once
 
@@ -68,15 +79,15 @@ The installer regenerates the project and builds both apps with existing local d
 3. At `P02`, approve **only if you just selected MG-mac yourself**. Click **Allow connection** or press Return in the terminal within 90 seconds. Approval sends your SDK token to the connected phone. Cancel unexpected requests with Control-C.
 4. If a Wi-Fi scan appears, approve on the Mac first. After `P09`, tap **Try Again** if needed, then select **Use current connection**. Leave the password empty. This entry represents the phone's existing connection. MuseMouse does not scan for Wi-Fi networks or change your VPN.
 5. Wait for `P00`. In Finder, use **Go → Go to Folder** and enter `~/Library/Application Support/MuseLink`. The transfer folder still uses the original app name. Transfer `muse-pairing.json` privately to **On My iPhone** in Files, for example via AirDrop to your own phone. The file contains account credentials. Keep it out of cloud storage, shared folders, repositories and support tickets.
-6. In MuseMouse, choose **Import pairing file** and select the JSON file. Choose **Enable automatic sessions** for the Runner-first flow, or **Keep manual mode** to choose a test each time. After successful import, remove the transfer file from both devices, including Trash and Recently Deleted.
+6. In **MuseMouse Settings**, choose **Import pairing file** and select the JSON file. Choose **Enable automatic sessions** to start automatically when you open MuseMouse, or **Keep manual mode** to choose a test each time. After successful import, remove the transfer file from both devices, including Trash and Recently Deleted.
 
 ## 5. Start a supervised session
 
-With automatic sessions enabled, opening **MusePilot-Runner** authorizes screen sharing and input for that session. Hold the iPhone in portrait. MuseMouse appears briefly and opens Muse. Send a short request as soon as Muse opens, then watch without switching apps. You don't have to open Clock first.
+With automatic sessions enabled, opening **MuseMouse** authorizes screen sharing and input for that session. Hold the iPhone in portrait. MuseMouse Settings appears briefly and opens Muse. Send a short request as soon as Muse opens, then watch without switching apps. You don't have to open Clock first.
 
 > Use my phone. Open Clock, show the stopwatch, then switch to timers. Stop there without starting anything.
 
-Home stops the session. Use **Stop** in MuseMouse or on its Live Activity when available. If iOS switches to its own progress display, use the system cancel control. The session has a three-minute maximum and no fixed action count. Recognized payments, deletions and Wallet requests end the session for you to review. Detection can miss actions. Typed content can appear in a screenshot. iOS can end background work early. Keep the request short and check the result yourself. To change modes, use **Settings → Start automatically with Runner**. In manual mode, open the Runner and choose **Ask Muse** or **On this device** in MuseMouse, then follow the prompts.
+Home stops the session. Use **Stop** in MuseMouse Settings or on its Live Activity when available. If iOS switches to its own progress display, use the system cancel control. The session has a three-minute maximum and no fixed action count. Recognized payments, deletions and Wallet requests end the session for you to review. Detection can miss actions. Typed content can appear in a screenshot. iOS can end background work early. Keep the request short and check the result yourself. To change modes, open MuseMouse Settings and use **Settings → Start automatically with MuseMouse**. In manual mode, open MuseMouse. In MuseMouse Settings, choose **Ask Muse** or **On this device** and tap **Start** within 90 seconds.
 
 ## Troubleshooting
 
@@ -89,6 +100,6 @@ Home stops the session. Use **Stop** in MuseMouse or on its Live Activity when a
 | `P03` | Account verification failed. Check Muse sign-in and connectivity. No file was created. |
 | `U28` | The app looked unchanged after input. Check the page and any row actions before continuing. A horizontal swipe can act on a list item even when there is no visible change. Do not repeat the gesture automatically. |
 | `U51` or `U65` / `M42` | Time ran short or iOS ended background execution. Check the app first. Earlier steps may have run. For a new request, ask only for the remaining steps. A clear sequence of tab names in one app can use a single call. |
-| Muse does not open or stops after one screen | Open Muse first and prepare a draft. Reopen the Runner and send immediately when Muse appears. Check **Activity → Copy latest session**. |
+| Muse does not open or stops after one screen | Open Muse first and prepare a draft. Reopen MuseMouse and send immediately when Muse appears. In MuseMouse Settings, check **Activity → Copy latest session**. |
 
-See the [diagnostic guide](architecture.md#useful-diagnostic-codes) for session codes. When reporting a problem, share only the necessary event codes and versions. Omit identifiers, timestamps, screenshots of personal data, pairing files and raw Xcode output. **Settings → Forget pairing** clears MuseMouse's local registration. To remove the remote gadget, use Muse's device settings. If a token was exposed, revoke it in [SDK tokens](https://gadgets.muse.ai/settings/sdk-tokens).
+See the [diagnostic guide](architecture.md#useful-diagnostic-codes) for session codes. When reporting a problem, share only the necessary event codes and versions. Omit identifiers, timestamps, screenshots of personal data, pairing files and raw Xcode output. In MuseMouse Settings, **Settings → Forget pairing** clears the local registration. To remove the remote gadget, use Muse's device settings. If a token was exposed, revoke it in [SDK tokens](https://gadgets.muse.ai/settings/sdk-tokens).

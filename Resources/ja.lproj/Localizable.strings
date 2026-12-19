@@ -14,7 +14,7 @@
 "Calculator" = "計算機";
 "Calendar" = "カレンダー";
 "Check gadget permissions and pairing in Muse." = "Museでガジェットの許可と連携状態を確認してください。";
-"Check the Muse gadget pairing in MuseMouse." = "「接続」からMuseガジェットの登録を確認してください。";
+"Check the Muse gadget pairing in MuseMouse Settings." = "MuseMouse SettingsでMuseガジェットの登録を確認してください。";
 "Check the last action before trying again" = "再試行の前に直前の操作結果を確認してください";
 "Choose a mode" = "モードを選ぶ";
 "Choose the JSON file created by the Mac pairing tool. Make sure it has finished downloading." = "Macの登録ツールで作成したJSONファイルを選んでください。ダウンロードが完了していることをご確認ください。";
@@ -39,7 +39,7 @@
 "Credentials stay in this iPhone’s Keychain. Importing a new file replaces your current pairing." = "認証情報はこのiPhoneのキーチェーンに保存されます。新しいファイルを読み込むと、現在の登録を置き換えます。";
 "Done" = "完了";
 "During this session, Muse can see the apps it opens, tap, swipe and type." = "この起動中は、Museが開くアプリの画面を共有し、タップ・スワイプ・文字入力ができます。";
-"Each time you open MusePilot-Runner, Muse can open apps, see their screens and text, tap, swipe and type for up to three minutes. Actions take effect immediately. Stay with your phone. Go Home to stop." = "MusePilot-Runnerを開くたびに、最長3分間、Museがアプリを開き、画面と文字を読み取り、タップ、スワイプ、文字入力を実行できます。操作はすぐに反映されます。画面を見守り、停止するにはホーム画面に戻ってください。";
+"Each time you open MuseMouse, Muse can open apps, see their screens and text, tap, swipe and type for up to three minutes. Actions take effect immediately. Stay with your phone. Go Home to stop." = "MuseMouseを開くたびに、最長3分間、Museがアプリを開き、画面と文字を読み取り、タップ、スワイプ、文字入力を実行できます。操作はすぐに反映されます。画面を見守り、停止するにはホーム画面に戻ってください。";
 "Enable automatic sessions" = "自動開始を有効にする";
 "Ends by %@" = "最長 %@ まで";
 "Forget pairing" = "登録を解除";
@@ -82,7 +82,7 @@
 "Muse wasn’t confirmed in front. No screen was shared. Stay in Muse after sending your next request." = "Museが前面にあると確認できなかったので、画面を送らずに止めました。次回はMuseで依頼したら、そのままお待ちください。";
 "Muse will see screens and recognized text from this app. It can tap and swipe immediately. Watch the screen and go Home to stop." = "このアプリの画面と認識した文字がMuseに送られ、そのままタップやスワイプが実行されます。画面を見守り、停止するにはホーム画面に戻ってください。";
 "Muse" = "Muse";
-"MuseMouse" = "MuseMouse";
+"MuseMouse Settings" = "MuseMouse Settings";
 "Navigation sequence paused" = "連続操作を中断";
 "Navigation sequence started" = "連続操作を開始";
 "No activity yet" = "履歴はありません";
@@ -94,11 +94,11 @@
 "On this device" = "端末内で試す";
 "On your Mac, run scripts/muse-pair.sh from the repository root. Paste your own SDK token into the hidden prompt." = "Macでリポジトリのルートからscripts/muse-pair.shを実行します。入力が非表示の欄にご自身のSDKトークンを貼り付けてください。";
 "One label per line" = "1行に1つずつ入力";
-"Open Muse and make sure chat works, then open MusePilot-Runner again." = "Museを開き、チャットが使えることを確認してから、MusePilot-Runnerをもう一度開いてください。";
+"Open Muse and make sure chat works, then open MuseMouse again." = "Museを開き、チャットが使えることを確認してから、MuseMouseをもう一度開いてください。";
 "Open Muse and say “Use my phone,” followed by what you want to do in %@. Stay in Muse." = "Museを開き、「スマホ操作して」に続けて、%@でやりたいことを伝えてください。そのままMuseでお待ちください。";
-"Open MusePilot-Runner again and keep MuseMouse in front until the session starts." = "MusePilot-Runnerをもう一度開き、開始するまでMuseMouseを表示したままにしてください。";
-"Open MusePilot-Runner and choose On this device. You can test a screen action without pairing or sending images to Muse." = "MusePilot-Runnerを開き「端末内で試す」を選びます。登録やMuseへの画像送信なしで画面操作を試せます。";
-"Open MusePilot-Runner to choose an app and start a session." = "MusePilot-Runnerを開き、アプリを選んで開始してください。";
+"Open MuseMouse again and keep MuseMouse Settings in front until the session starts." = "MuseMouseをもう一度開き、開始するまでMuseMouse Settingsを表示したままにしてください。";
+"Open MuseMouse and choose On this device. You can test a screen action without pairing or sending images to Muse." = "MuseMouseを開き「端末内で試す」を選びます。登録やMuseへの画像送信なしで画面操作を試せます。";
+"Open MuseMouse to choose an app and start a session." = "MuseMouseを開き、アプリを選んで開始してください。";
 "Open source licenses" = "オープンソースライセンス";
 "Opening an app" = "アプリの起動中";
 "Out of time" = "時間切れ";
@@ -114,9 +114,9 @@
 "Recent events" = "最近のイベント";
 "Reconnecting to Muse" = "Museに再接続中";
 "Refreshing access" = "認証情報を更新中";
-"Reopen MusePilot-Runner" = "MusePilot-Runnerを開き直してください";
+"Reopen MuseMouse" = "MuseMouseを開き直してください";
 "Request refused" = "依頼が拒否されました";
-"Return to MuseMouse immediately after sending your request in Muse." = "Museで依頼したら、画面の取得を待たずにMuseMouseに戻ってください。";
+"Return to MuseMouse Settings immediately after sending your request in Muse." = "Museで依頼したら、画面の取得を待たずにMuseMouse Settingsに戻ってください。";
 "Review this action yourself" = "ご本人の操作が必要です";
 "Run the pairing tool" = "登録ツールを実行";
 "Runner connected" = "Runnerに接続";
@@ -128,7 +128,7 @@
 "Screen rechecked" = "画面を再確認";
 "Screen shared with Muse" = "Museに画面を送信";
 "Screens checked after an action · %lld" = "入力後の画面を確認した回数　%lld回";
-"See the session log in MuseMouse for details." = "詳しい経過はMuseMouseの「ログ」で確認できます。";
+"See the session log in MuseMouse Settings for details." = "詳しい経過はMuseMouse Settingsの「履歴」で確認できます。";
 "Select MG-mac, then press Return on the Mac when it asks you to confirm. Approve only your own request." = "MG-macを選び、Macで確認を求められたらReturnを押します。自分で始めた接続だけを許可してください。";
 "Send muse-pairing.json to your iPhone privately. Import it here, then delete any extra copies. Never share the file." = "muse-pairing.jsonを自分のiPhoneに直接送り、この画面で読み込んだら余分なコピーを削除します。ほかの人には渡さないでください。";
 "Session ended" = "操作を終了しました";
@@ -141,11 +141,11 @@
 "Simulator · manual mode" = "シミュレータ・手動モード";
 "Source on GitHub" = "GitHubでソースを見る";
 "Start a session" = "セッションを開始";
-"Start automatically with Runner" = "Runnerで自動開始";
-"Start automatically with Runner?" = "Runnerで自動開始しますか？";
-"Start by opening MusePilot-Runner on this iPhone. MuseMouse will take you to Muse." = "このiPhoneでMusePilot-Runnerを開くと、MuseMouseを経由してMuseに移ります。";
-"Start from MusePilot-Runner. Automatic sessions let Muse move between apps and type. Opening MuseMouse alone never starts control." = "MusePilot-Runnerから開始します。自動開始を有効にするとMuseがアプリを切り替えたり、文字を入力したりできます。MuseMouseを開くだけでは操作は始まりません。";
-"Start within 90 seconds of opening Runner. If it expires, open Runner again." = "Runnerを開いてから90秒以内に開始してください。時間が過ぎたらRunnerを開き直してください。";
+"Start automatically with MuseMouse" = "MuseMouseで自動開始";
+"Start automatically with MuseMouse?" = "MuseMouseで自動開始しますか？";
+"Open MuseMouse to start a session. MuseMouse Settings will briefly appear, then Muse will open." = "MuseMouseを開くとセッションが始まります。MuseMouse Settingsが一瞬表示され、Museが開きます。";
+"Open MuseMouse to start. Automatic sessions let Muse move between apps and type. Opening MuseMouse Settings or importing a pairing file never starts a session." = "MuseMouseを開くと開始します。自動開始を有効にすると、Museがアプリを切り替えたり、文字を入力したりできます。MuseMouse Settingsを開いても、登録ファイルを読み込んでも、セッションは始まりません。";
+"Start within 90 seconds of opening MuseMouse. If it expires, open MuseMouse again." = "MuseMouseを開いてから90秒以内に開始してください。時間が過ぎたらMuseMouseを開き直してください。";
 "Start" = "開始";
 "Starting a session…" = "セッションを開始中…";
 "Stop session" = "停止する";
@@ -155,7 +155,7 @@
 "Text field not verified" = "入力欄を確認できませんでした";
 "Text recognition timed out before the next action." = "文字の読み取りが時間切れになったため、次の入力を止めました。";
 "Text recognition unavailable" = "文字を認識できませんでした";
-"The Runner disconnected. Open MusePilot-Runner and try again." = "補助アプリの接続が終了しました。MusePilot-Runnerからやり直してください。";
+"The session disconnected. Open MuseMouse and try again." = "接続が切れました。MuseMouseを開いてやり直してください。";
 "The app didn’t open. Make sure Muse and the requested app are installed." = "アプリの起動を確認できませんでした。Museと依頼先のアプリが入っているか確認してください。";
 "The app left the foreground. The next action was canceled." = "対象アプリが前面から外れたため、次の入力を止めました。";
 "The label could not be read or matched more than once." = "文字を読み取れないか、同じ文字が複数ありました。";
@@ -174,7 +174,7 @@
 "Typed text verified" = "入力した文字が一致";
 "Unlock this iPhone and try again. Automatic sessions are off." = "iPhoneのロックを解除して再試行してください。自動開始はオフになっています。";
 "Up to" = "最長";
-"Update MusePilot-Runner from your Mac and open it again." = "MacでMusePilot-Runnerを更新してから、もう一度開いてください。";
+"Update both apps from your Mac, then open MuseMouse again." = "Macで両方のアプリを更新してから、MuseMouseをもう一度開いてください。";
 "Use my phone. Open the stopwatch in Clock. Check the screen and switch to timers. Stop when you see the timers. Don’t start anything." = "スマホ操作して。時計でストップウォッチを表示してから、次の画面を見てタイマーに移って。何も開始せず、タイマーが見えたら終了して。";
 "Use → between labels or enter ↑ or ↓ to swipe. Screen recognition stays on this iPhone. Go Home to stop." = "文字を→で区切ります。↑や↓を入力するとスワイプします。画面の認識はこのiPhone内だけで行い、ホーム画面に戻ると停止します。";
 "Using the screen image" = "画面画像で確認";
@@ -191,6 +191,6 @@
 "You left the active screen." = "操作中の画面から離れました。";
 "iOS ended background processing. Try a shorter request." = "iOSがバックグラウンド処理を終了しました。依頼を短く区切ってください。";
 "iOS ended background work" = "iOSがバックグラウンド処理を終了";
-"iOS ended the session after sharing the first screen and before any action. Prepare your request before reopening the Runner, then send it in Muse right away." = "最初の画面を送ったあと、操作を実行する前にiOSの処理時間が終わりました。依頼文を用意し、Runnerを開き直したらMuseですぐに送ってください。";
+"iOS ended the session after sharing the first screen and before any action. Prepare your request before reopening MuseMouse, then send it in Muse right away." = "最初の画面を送ったあと、操作を実行する前にiOSの処理時間が終わりました。依頼文を用意し、MuseMouseを開き直したらMuseですぐに送ってください。";
 "iOS ended the wait before a screen was shared. Next time, come back here as soon as you send your request." = "画面を送る前にiOSが待機を終了しました。次回は依頼を送ったらすぐにここへ戻り、そのままお待ちください。";
-"iOS ended the wait before a screen was shared. Prepare your request, reopen the Runner, then send it and stay in Muse." = "画面を送る前にiOSが待機を終了しました。依頼文を用意してから開き直し、Museで送信したらそのままお待ちください。";
+"iOS ended the wait before a screen was shared. Prepare your request, reopen MuseMouse, then send it and stay in Muse." = "画面を送る前にiOSが待機を終了しました。依頼文を用意してからMuseMouseを開き直し、Museで送信したらそのままお待ちください。";

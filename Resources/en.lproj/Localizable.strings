@@ -14,7 +14,7 @@
 "Calculator" = "Calculator";
 "Calendar" = "Calendar";
 "Check gadget permissions and pairing in Muse." = "Check gadget permissions and pairing in Muse.";
-"Check the Muse gadget pairing in MuseMouse." = "Check the Muse gadget pairing in MuseMouse.";
+"Check the Muse gadget pairing in MuseMouse Settings." = "Check the Muse gadget pairing in MuseMouse Settings.";
 "Check the last action before trying again" = "Check the last action before trying again";
 "Choose a mode" = "Choose a mode";
 "Choose the JSON file created by the Mac pairing tool. Make sure it has finished downloading." = "Choose the JSON file created by the Mac pairing tool. Make sure it has finished downloading.";
@@ -39,7 +39,7 @@
 "Credentials stay in this iPhone’s Keychain. Importing a new file replaces your current pairing." = "Credentials stay in this iPhone’s Keychain. Importing a new file replaces your current pairing.";
 "Done" = "Done";
 "During this session, Muse can see the apps it opens, tap, swipe and type." = "During this session, Muse can see the apps it opens, tap, swipe and type.";
-"Each time you open MusePilot-Runner, Muse can open apps, see their screens and text, tap, swipe and type for up to three minutes. Actions take effect immediately. Stay with your phone. Go Home to stop." = "Each time you open MusePilot-Runner, Muse can open apps, see their screens and text, tap, swipe and type for up to three minutes. Actions take effect immediately. Stay with your phone. Go Home to stop.";
+"Each time you open MuseMouse, Muse can open apps, see their screens and text, tap, swipe and type for up to three minutes. Actions take effect immediately. Stay with your phone. Go Home to stop." = "Each time you open MuseMouse, Muse can open apps, see their screens and text, tap, swipe and type for up to three minutes. Actions take effect immediately. Stay with your phone. Go Home to stop.";
 "Enable automatic sessions" = "Enable automatic sessions";
 "Ends by %@" = "Ends by %@";
 "Forget pairing" = "Forget pairing";
@@ -82,7 +82,7 @@
 "Muse wasn’t confirmed in front. No screen was shared. Stay in Muse after sending your next request." = "Muse wasn’t confirmed in front. No screen was shared. Stay in Muse after sending your next request.";
 "Muse will see screens and recognized text from this app. It can tap and swipe immediately. Watch the screen and go Home to stop." = "Muse will see screens and recognized text from this app. It can tap and swipe immediately. Watch the screen and go Home to stop.";
 "Muse" = "Muse";
-"MuseMouse" = "MuseMouse";
+"MuseMouse Settings" = "MuseMouse Settings";
 "Navigation sequence paused" = "Navigation sequence paused";
 "Navigation sequence started" = "Navigation sequence started";
 "No activity yet" = "No activity yet";
@@ -94,11 +94,11 @@
 "On this device" = "On this device";
 "On your Mac, run scripts/muse-pair.sh from the repository root. Paste your own SDK token into the hidden prompt." = "On your Mac, run scripts/muse-pair.sh from the repository root. Paste your own SDK token into the hidden prompt.";
 "One label per line" = "One label per line";
-"Open Muse and make sure chat works, then open MusePilot-Runner again." = "Open Muse and make sure chat works, then open MusePilot-Runner again.";
+"Open Muse and make sure chat works, then open MuseMouse again." = "Open Muse and make sure chat works, then open MuseMouse again.";
 "Open Muse and say “Use my phone,” followed by what you want to do in %@. Stay in Muse." = "Open Muse and say “Use my phone,” followed by what you want to do in %@. Stay in Muse.";
-"Open MusePilot-Runner again and keep MuseMouse in front until the session starts." = "Open MusePilot-Runner again and keep MuseMouse in front until the session starts.";
-"Open MusePilot-Runner and choose On this device. You can test a screen action without pairing or sending images to Muse." = "Open MusePilot-Runner and choose On this device. You can test a screen action without pairing or sending images to Muse.";
-"Open MusePilot-Runner to choose an app and start a session." = "Open MusePilot-Runner to choose an app and start a session.";
+"Open MuseMouse again and keep MuseMouse Settings in front until the session starts." = "Open MuseMouse again and keep MuseMouse Settings in front until the session starts.";
+"Open MuseMouse and choose On this device. You can test a screen action without pairing or sending images to Muse." = "Open MuseMouse and choose On this device. You can test a screen action without pairing or sending images to Muse.";
+"Open MuseMouse to choose an app and start a session." = "Open MuseMouse to choose an app and start a session.";
 "Open source licenses" = "Open source licenses";
 "Opening an app" = "Opening an app";
 "Out of time" = "Out of time";
@@ -114,9 +114,9 @@
 "Recent events" = "Recent events";
 "Reconnecting to Muse" = "Reconnecting to Muse";
 "Refreshing access" = "Refreshing access";
-"Reopen MusePilot-Runner" = "Reopen MusePilot-Runner";
+"Reopen MuseMouse" = "Reopen MuseMouse";
 "Request refused" = "Request refused";
-"Return to MuseMouse immediately after sending your request in Muse." = "Return to MuseMouse immediately after sending your request in Muse.";
+"Return to MuseMouse Settings immediately after sending your request in Muse." = "Return to MuseMouse Settings immediately after sending your request in Muse.";
 "Review this action yourself" = "Review this action yourself";
 "Run the pairing tool" = "Run the pairing tool";
 "Runner connected" = "Runner connected";
@@ -128,7 +128,7 @@
 "Screen rechecked" = "Screen rechecked";
 "Screen shared with Muse" = "Screen shared with Muse";
 "Screens checked after an action · %lld" = "Screens checked after an action · %lld";
-"See the session log in MuseMouse for details." = "See the session log in MuseMouse for details.";
+"See the session log in MuseMouse Settings for details." = "See the session log in MuseMouse Settings for details.";
 "Select MG-mac, then press Return on the Mac when it asks you to confirm. Approve only your own request." = "Select MG-mac, then press Return on the Mac when it asks you to confirm. Approve only your own request.";
 "Send muse-pairing.json to your iPhone privately. Import it here, then delete any extra copies. Never share the file." = "Send muse-pairing.json to your iPhone privately. Import it here, then delete any extra copies. Never share the file.";
 "Session ended" = "Session ended";
@@ -141,11 +141,11 @@
 "Simulator · manual mode" = "Simulator · manual mode";
 "Source on GitHub" = "Source on GitHub";
 "Start a session" = "Start a session";
-"Start automatically with Runner" = "Start automatically with Runner";
-"Start automatically with Runner?" = "Start automatically with Runner?";
-"Start by opening MusePilot-Runner on this iPhone. MuseMouse will take you to Muse." = "Start by opening MusePilot-Runner on this iPhone. MuseMouse will take you to Muse.";
-"Start from MusePilot-Runner. Automatic sessions let Muse move between apps and type. Opening MuseMouse alone never starts control." = "Start from MusePilot-Runner. Automatic sessions let Muse move between apps and type. Opening MuseMouse alone never starts control.";
-"Start within 90 seconds of opening Runner. If it expires, open Runner again." = "Start within 90 seconds of opening Runner. If it expires, open Runner again.";
+"Start automatically with MuseMouse" = "Start automatically with MuseMouse";
+"Start automatically with MuseMouse?" = "Start automatically with MuseMouse?";
+"Open MuseMouse to start a session. MuseMouse Settings will briefly appear, then Muse will open." = "Open MuseMouse to start a session. MuseMouse Settings will briefly appear, then Muse will open.";
+"Open MuseMouse to start. Automatic sessions let Muse move between apps and type. Opening MuseMouse Settings or importing a pairing file never starts a session." = "Open MuseMouse to start. Automatic sessions let Muse move between apps and type. Opening MuseMouse Settings or importing a pairing file never starts a session.";
+"Start within 90 seconds of opening MuseMouse. If it expires, open MuseMouse again." = "Start within 90 seconds of opening MuseMouse. If it expires, open MuseMouse again.";
 "Start" = "Start";
 "Starting a session…" = "Starting a session…";
 "Stop session" = "Stop session";
@@ -155,7 +155,7 @@
 "Text field not verified" = "Text field not verified";
 "Text recognition timed out before the next action." = "Text recognition timed out before the next action.";
 "Text recognition unavailable" = "Text recognition unavailable";
-"The Runner disconnected. Open MusePilot-Runner and try again." = "The Runner disconnected. Open MusePilot-Runner and try again.";
+"The session disconnected. Open MuseMouse and try again." = "The session disconnected. Open MuseMouse and try again.";
 "The app didn’t open. Make sure Muse and the requested app are installed." = "The app didn’t open. Make sure Muse and the requested app are installed.";
 "The app left the foreground. The next action was canceled." = "The app left the foreground. The next action was canceled.";
 "The label could not be read or matched more than once." = "The label could not be read or matched more than once.";
@@ -174,7 +174,7 @@
 "Typed text verified" = "Typed text verified";
 "Unlock this iPhone and try again. Automatic sessions are off." = "Unlock this iPhone and try again. Automatic sessions are off.";
 "Up to" = "Up to";
-"Update MusePilot-Runner from your Mac and open it again." = "Update MusePilot-Runner from your Mac and open it again.";
+"Update both apps from your Mac, then open MuseMouse again." = "Update both apps from your Mac, then open MuseMouse again.";
 "Use my phone. Open the stopwatch in Clock. Check the screen and switch to timers. Stop when you see the timers. Don’t start anything." = "Use my phone. Open the stopwatch in Clock. Check the screen and switch to timers. Stop when you see the timers. Don’t start anything.";
 "Use → between labels or enter ↑ or ↓ to swipe. Screen recognition stays on this iPhone. Go Home to stop." = "Use → between labels or enter ↑ or ↓ to swipe. Screen recognition stays on this iPhone. Go Home to stop.";
 "Using the screen image" = "Using the screen image";
@@ -191,6 +191,6 @@
 "You left the active screen." = "You left the active screen.";
 "iOS ended background processing. Try a shorter request." = "iOS ended background processing. Try a shorter request.";
 "iOS ended background work" = "iOS ended background work";
-"iOS ended the session after sharing the first screen and before any action. Prepare your request before reopening the Runner, then send it in Muse right away." = "iOS ended the session after sharing the first screen and before any action. Prepare your request before reopening the Runner, then send it in Muse right away.";
+"iOS ended the session after sharing the first screen and before any action. Prepare your request before reopening MuseMouse, then send it in Muse right away." = "iOS ended the session after sharing the first screen and before any action. Prepare your request before reopening MuseMouse, then send it in Muse right away.";
 "iOS ended the wait before a screen was shared. Next time, come back here as soon as you send your request." = "iOS ended the wait before a screen was shared. Next time, come back here as soon as you send your request.";
-"iOS ended the wait before a screen was shared. Prepare your request, reopen the Runner, then send it and stay in Muse." = "iOS ended the wait before a screen was shared. Prepare your request, reopen the Runner, then send it and stay in Muse.";
+"iOS ended the wait before a screen was shared. Prepare your request, reopen MuseMouse, then send it and stay in Muse." = "iOS ended the wait before a screen was shared. Prepare your request, reopen MuseMouse, then send it and stay in Muse.";
