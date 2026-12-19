@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/mzkmnk-labs/MuseLink-dev/security/advisories/new
+    about: Privately report consent bypasses, unexpected control or credential and screen exposure.
