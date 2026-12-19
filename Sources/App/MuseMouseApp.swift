@@ -37,8 +37,8 @@ import UniformTypeIdentifiers
     private func showAlert(_ alert: LinkModel.Alert) -> Alert {
         switch alert {
         case .optIn:
-            Alert(title: Text("Start automatically with Runner?"),
-                  message: Text("Each time you open MusePilot-Runner, Muse can open apps, see their screens and text, tap, swipe and type for up to three minutes. Actions take effect immediately. Stay with your phone. Go Home to stop."),
+            Alert(title: Text("Start automatically with MuseMouse?"),
+                  message: Text("Each time you open MuseMouse, Muse can open apps, see their screens and text, tap, swipe and type for up to three minutes. Actions take effect immediately. Stay with your phone. Go Home to stop."),
                   primaryButton: .default(Text("Enable automatic sessions")) { model.setAutomatic(true) },
                   secondaryButton: .cancel(Text("Keep manual mode")))
         case .forget:
@@ -59,7 +59,7 @@ import UniformTypeIdentifiers
                   message: Text("Unlock this iPhone and try again. Automatic sessions are off."))
         case .startFailed:
             Alert(title: Text("Session unavailable"),
-                  message: Text("Open MusePilot-Runner again and keep MuseMouse in front until the session starts."))
+                  message: Text("Open MuseMouse again and keep MuseMouse Settings in front until the session starts."))
         }
     }
 }

@@ -1,4 +1,4 @@
-"""Sign and install MuseMouse and MusePilot-Runner on the specified iPhone. Never launch them."""
+"""Sign and install MuseMouse Settings and the MuseMouse Runner. Never launch them."""
 
 import argparse
 from datetime import datetime, timezone
@@ -115,7 +115,7 @@ def verify_pair(app, runner, team, udid, bundle, activity=True):
         info = plistlib.loads((plugin / "Info.plist").read_bytes())
         if (info["MuseLinkHostIdentifier"] != bundle or info["CFBundleIdentifier"] != bundle + ".pilot"
                 or not (plugin / "MusePilot").is_file()):
-            raise SetupError("I06 This Runner does not match the MuseMouse app.")
+            raise SetupError("I06 This Runner does not match MuseMouse Settings.")
     except TOOL_ERRORS as e:
         raise SetupError("I06 Could not verify all signed products. Check signing in Xcode.") from e
 
@@ -170,12 +170,14 @@ def main(argv=None):
             raise SetupError("I09 Set TMPDIR to a private directory outside the checkout.")
         app, runner = build(output, args.team, args.bundle_id, args.activity)
         verify_pair(app, runner, args.team, udid, args.bundle_id, args.activity)
-        for product, bundle in [(app, args.bundle_id), (runner, args.bundle_id + ".pilot.xctrunner")]:
+        for product, bundle, name in [(app, args.bundle_id, "MuseMouse Settings"),
+                                      (runner, args.bundle_id + ".pilot.xctrunner", "MuseMouse (Runner)")]:
             if phone(args.device) != (identifier, udid):
                 raise SetupError("I11 Selected iPhone changed. Stopping installation.")
             install(identifier, product, bundle)
-            print(f"I14 Installed {product.name}.", flush=True)
-    print("Open MuseMouse on your iPhone. Neither app has been launched.")
+            print(f"I14 Installed {name} from {product.name}.", flush=True)
+    print("Neither app has been launched. Open MuseMouse Settings for pairing or preferences.")
+    print("Open MuseMouse to start a session. The Runner label may include a suffix.")
 
 
 if __name__ == "__main__":

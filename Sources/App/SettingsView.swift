@@ -15,7 +15,7 @@ struct SettingsView: View {
         Form {
             Section {
                 #if !targetEnvironment(simulator)
-                Toggle("Start automatically with Runner", isOn: Binding(
+                Toggle("Start automatically with MuseMouse", isOn: Binding(
                     get: { model.automatic },
                     set: { enabled in
                         if enabled { model.alert = .optIn }
@@ -28,7 +28,7 @@ struct SettingsView: View {
             } header: {
                 Text("Sessions")
             } footer: {
-                Text("Start from MusePilot-Runner. Automatic sessions let Muse move between apps and type. Opening MuseMouse alone never starts control.")
+                Text("Open MuseMouse to start. Automatic sessions let Muse move between apps and type. Opening MuseMouse Settings or importing a pairing file never starts a session.")
             }
             Section {
                 LabeledContent("Muse", value: model.paired ? String(localized: "Paired") : String(localized: "Not paired"))

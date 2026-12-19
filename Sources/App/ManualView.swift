@@ -64,7 +64,7 @@ struct ManualView: View {
                     .frame(maxWidth: .infinity, minHeight: 34)
             }
             .buttonStyle(.borderedProminent).disabled(!ready).accessibilityIdentifier("manual-start")
-            Text("Start within 90 seconds of opening Runner. If it expires, open Runner again.")
+            Text("Start within 90 seconds of opening MuseMouse. If it expires, open MuseMouse again.")
                 .font(.footnote).foregroundStyle(.secondary)
         }
         .padding(.top, 18)
