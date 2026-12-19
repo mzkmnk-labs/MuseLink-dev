@@ -14,7 +14,7 @@ IMAGES = {
     ASSETS + "LinkMark.imageset/LinkMark.png": 256,
 }
 SUFFIXES = {".md", ".swift", ".py", ".sh", ".yml", ".plist", ".strings", ".xcprivacy"}
-SPECIAL = {".gitignore", "LICENSE", "NOTICE", "Makefile"}
+SPECIAL = {".gitignore", "LICENSE", "NOTICE", "Makefile", "Artwork/Pointer.usda"}
 RUNNERS = {"ubuntu-24.04", "xcode-27"}
 EVENTS = {"push", "pull_request"}
 RULES = {

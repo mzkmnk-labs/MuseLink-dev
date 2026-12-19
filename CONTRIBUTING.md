@@ -21,6 +21,7 @@ make verify
 | `make device-build` | Unsigned iPhone products |
 | `bash scripts/build.sh simulator --without-activity` | Simulator products without the widget |
 | `bash scripts/build.sh device --without-activity` | Unsigned iPhone products without the widget |
+| `make icon` | Optional [3D cursor and icon rendering](Artwork/README.md) with Blender and ImageMagick |
 
 On Linux, run `python3 -B scripts/check-public.py` and `shellcheck scripts/*.sh Tests/Setup/*.sh`. The Swift and packaging checks require Apple's SDKs. Run builds in sequence as they regenerate the same project.
 
