@@ -17,9 +17,9 @@ The registration and link protocols follow the [Muse Gadget SDK](https://github.
 ## One session
 
 1. The owner opens the Runner. It checks the host ID against its own bundle and test plug-in, then launches MuseMouse Settings with a one-time public key offer valid for 90 seconds.
-2. MuseMouse Settings checks the offer, the saved pairing and the owner's automatic start preference. In manual mode the owner chooses a target and starts either a local example or a Muse session. Opening MuseMouse Settings or importing a file cannot grant input.
+2. MuseMouse Settings checks the offer, the saved pairing and the owner's automatic start preference. Only an already paired, opted-in launch with a compatible Runner can claim the offer, and only once. Leaving during startup, changing consent or importing a file discards the pending launch. Opening Settings, receiving a notification or returning to the foreground cannot start or renew a session.
 3. The Runner reads a temporary response from the host UI. The two processes use a local, authenticated, ordered connection. The host alone holds the Muse pairing. The Runner has no service credentials.
-4. The app connects to the Muse gateway and registers the tools for this session. In automatic mode it asks the Runner to show Muse. When a wake request is unavailable, the handoff can occur during initial recovery. The Runner waits for an explicit target before sharing any screen. Muse, the host and the Runner cannot be targets.
+4. The app connects to the Muse gateway and registers the tools for this session. It asks the Runner to show Muse. When a wake request is unavailable, the handoff can occur during initial recovery. The Runner waits for an explicit target before sharing any screen. Muse, the host and the Runner cannot be targets.
 5. Each accepted input is tied to one current frame. The Runner checks foreground state, screen stability and the proposed contact. The host rechecks cancellation and the remaining time before committing that input. The Runner reports the return from XCTest separately from the result of reading the next screen.
 6. Completion, expiry, user stop or loss of the expected app closes the session. An input interrupted after commitment has an unknown outcome. The user should inspect the target app before trying again. There is no replay or background restart.
 
@@ -28,11 +28,11 @@ The registration and link protocols follow the [Muse Gadget SDK](https://github.
 | Tool | Inputs | Behavior |
 | --- | --- | --- |
 | `device.health`, `device.guide` | None | Return connection status or session instructions |
-| `phone.open` | `app` and, after the first target, `frame` | Open or switch apps in automatic mode. Use an [alias](../Sources/Shared/PilotTarget.swift) or an exact installed third-party ID |
-| `phone.screen` | None | Refresh the current view and reset the element list. Automatic sessions first require `phone.open` |
+| `phone.open` | `app` and, after the first target, `frame` | Open or switch apps. Use an [alias](../Sources/Shared/PilotTarget.swift) or an exact installed third-party ID |
+| `phone.screen` | None | Refresh the current view and reset the element list. The first capture requires `phone.open` |
 | `phone.tap` | `frame` and either `element` or `x` and `y` | Revalidate the control or point and tap once |
 | `phone.swipe` | `frame`, finger `direction` and optional `center_x`, `center_y`, `distance` | Swipe up, down, left or right within the interior of the screen |
-| `phone.type` | `frame` and `text` | After tapping an ordinary field in automatic mode, type one line of up to 256 characters when `can_type` is true |
+| `phone.type` | `frame` and `text` | After tapping an ordinary field, type one line of up to 256 characters when `can_type` is true |
 | `phone.path` | `frame` and `labels` | Match 1–20 exact visible names separated by `→` in one app. Stop on uncertainty and return the final screen |
 | `phone.finish` | Latest `frame` and optional `outcome` | End the session. Before the first image only `declined` or `needs_confirmation` can finish without a frame |
 

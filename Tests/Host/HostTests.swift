@@ -2,23 +2,30 @@ import Foundation
 
 @main enum HostTests {
     @MainActor static func main() throws {
+        // Settings and notification launches have no offer. A first run,
+        // disabled preference or unsupported Runner must also stay idle.
         for flags in 0..<16 {
-            var policy = LaunchPolicy(hasOffer: flags & 1 != 0, supported: flags & 2 != 0,
-                                      paired: flags & 4 != 0, optedIn: flags & 8 != 0)
-            precondition((policy.mode == .automatic) == (flags == 15))
-            precondition((policy.mode == .idle) == (flags & 1 == 0))
-            policy.fallBack()
-            precondition(policy.mode != .automatic)
-            policy.consume()
-            policy.fallBack()
-            precondition(policy.mode == .idle)
+            var policy = LaunchPolicy(offer: flags & 1 != 0 ? 123 : nil,
+                                      supported: flags & 2 != 0, paired: flags & 4 != 0, optedIn: flags & 8 != 0)
+            precondition(!policy.starting)
+            precondition(policy.begin() == (flags == 15 ? 123 : nil))
+            // A duplicate task cannot claim the offer or interrupt the first task.
+            precondition(policy.begin() == nil)
+            precondition(policy.starting == (flags == 15))
+            policy.invalidate()
+            precondition(!policy.starting && policy.begin() == nil)
         }
-        precondition(LaunchPolicy.labels("  General → Keyboard\n↓") == ["General", "Keyboard", "↓"])
-        precondition(LaunchPolicy.labels("一般 → キーボード") == ["一般", "キーボード"])
-        for invalid in ["", "a→→b", "→", "a\n\n", "a\u{0000}", "a\u{202e}", String(repeating: "a", count: 161)] {
-            precondition(LaunchPolicy.labels(invalid) == nil)
-        }
-        precondition(LaunchPolicy.labels(Array(repeating: "↑", count: 20).joined(separator: "\n"))?.count == 20)
+
+        // Leaving before presentation or changing pairing/consent must
+        // discard the offer even if the view task hasn't run yet.
+        var interruptedLaunch = LaunchPolicy(offer: 1, supported: true, paired: true, optedIn: true)
+        interruptedLaunch.invalidate()
+        precondition(interruptedLaunch.begin() == nil)
+        var nextLaunch = LaunchPolicy(offer: 2, supported: true, paired: true, optedIn: true)
+        precondition(nextLaunch.begin() == 2)
+        nextLaunch.invalidate()
+        precondition(nextLaunch.begin() == nil)
+
         precondition(Set(Mark.allCases.map(\.rawValue)).count == Mark.allCases.count)
         for code in Mark.allCases {
             precondition(code.rawValue.range(of: #"^[UM][0-9]{2}$"#, options: .regularExpression) != nil)
@@ -83,6 +90,6 @@ import Foundation
         precondition(next.entries.count == 512)
         next.clear()
         precondition(Journal(store: defaults).entries.isEmpty)
-        print("Launch consent, local steps, log schema, recovery, redaction and retention passed.")
+        print("Launch consent, single use, log schema, recovery, redaction and retention passed.")
     }
 }

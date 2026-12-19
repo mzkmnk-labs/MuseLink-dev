@@ -19,8 +19,8 @@ import UniformTypeIdentifiers
                 }
             }
             .task { await model.begin() }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .background { model.background() }
+            .onChange(of: scenePhase) { previous, phase in
+                if previous == .active || phase == .background { model.interruptLaunch() }
                 if phase == .active { model.foreground() }
             }
             .fileImporter(isPresented: $model.choosingFile, allowedContentTypes: [.json]) { result in
@@ -40,7 +40,7 @@ import UniformTypeIdentifiers
             Alert(title: Text("Start automatically with MuseMouse?"),
                   message: Text("Each time you open MuseMouse, Muse can open apps, see their screens and text, tap, swipe and type for up to three minutes. Actions take effect immediately. Stay with your phone. Go Home to stop."),
                   primaryButton: .default(Text("Enable automatic sessions")) { model.setAutomatic(true) },
-                  secondaryButton: .cancel(Text("Keep manual mode")))
+                  secondaryButton: .cancel(Text("Not now")))
         case .forget:
             Alert(title: Text("Forget pairing?"),
                   message: Text("This removes the pairing from this iPhone and turns off automatic sessions. To revoke access, also remove the device in Muse."),

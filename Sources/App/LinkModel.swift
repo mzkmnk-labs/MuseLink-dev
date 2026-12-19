@@ -10,16 +10,16 @@ import UniformTypeIdentifiers
 
     @Published private(set) var paired: Bool
     @Published private(set) var automatic: Bool
-    @Published private(set) var policy: LaunchPolicy
+    @Published private(set) var policy: LaunchPolicy<TapTicket.Offer>
     @Published private(set) var entries: [Entry]
     @Published private(set) var importing = false
     @Published var alert: Alert?
-    @Published var choosingFile = false
+    @Published var choosingFile = false {
+        didSet { if choosingFile { policy.invalidate() } }
+    }
 
     private let journal = Journal()
-    private var offer: TapTicket.Offer?
     private var pilot: PilotSession?
-    private var didStart = false
     private static let preference = "automatic-sessions.v1"
 
     init() {
@@ -27,10 +27,9 @@ import UniformTypeIdentifiers
         let ticket = TapTicket.Offer(ProcessInfo.processInfo.environment[PilotBox.offerKey])
         let linked = PairingVault.load() != nil
         let optedIn = linked && UserDefaults.standard.bool(forKey: Self.preference)
-        offer = ticket
         paired = linked
         automatic = optedIn
-        policy = LaunchPolicy(hasOffer: ticket != nil, supported: PilotFeatures.roaming,
+        policy = LaunchPolicy(offer: ticket, supported: PilotFeatures.roaming,
                               paired: linked, optedIn: optedIn)
         if ticket != nil { journal.add(Entry(.pilotLaunch)) }
         entries = journal.entries
@@ -41,68 +40,51 @@ import UniformTypeIdentifiers
     }
 
     func begin() async {
-        guard !didStart else { return }
-        didStart = true
+        guard let offer = policy.begin() else { return }
+        defer { policy.invalidate() }
         let deadline = ContinuousClock.now + .seconds(8)
-        while policy.mode == .automatic, .now < deadline {
-            if present(target: nil, steps: []) { return }
-            do { try await Task.sleep(for: .milliseconds(100)) } catch { break }
+        while policy.starting, !Task.isCancelled, .now < deadline,
+              Date().timeIntervalSince1970 < offer.until {
+            if present(offer) { return }
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
         }
-        if policy.mode == .automatic {
-            policy.fallBack()
+        if policy.starting, !Task.isCancelled {
             journal.add(Entry(.pilotBusy))
+            alert = .startFailed
         }
-        guard let offer else { return }
-        let wait = max(0, offer.until - Date().timeIntervalSince1970)
-        try? await Task.sleep(for: .seconds(wait))
-        if self.offer != nil { invalidate() }
     }
 
-    func background() {
-        invalidate()
+    func interruptLaunch() {
         // PilotView observes session lifecycle directly once presented.
+        policy.invalidate()
     }
 
     func foreground() {
         guard pilot == nil else { return }
         paired = PairingVault.load() != nil
-        if !paired { automatic = false }
-    }
-
-    private func invalidate() {
-        offer = nil
-        policy.consume()
-    }
-
-    func start(target: PilotTarget, remote: Bool, instructions: String) {
-        guard policy.mode == .manual,
-              let steps = remote ? [] : LaunchPolicy.labels(instructions),
-              present(target: target, steps: steps) else {
-            alert = .startFailed
-            return
+        if !paired {
+            policy.invalidate()
+            automatic = false
         }
     }
 
-    private func present(target: PilotTarget?, steps: [String]) -> Bool {
-        guard let offer, Date().timeIntervalSince1970 < offer.until, pilot == nil,
-              UIApplication.shared.applicationState == .active,
+    private func present(_ offer: TapTicket.Offer) -> Bool {
+        guard pilot == nil, UIApplication.shared.applicationState == .active,
               !importing, !choosingFile, alert == nil,
-              target != nil || (policy.mode == .automatic && automatic),
-              !steps.isEmpty || (paired && PairingVault.load() != nil),
-              let session = PilotSession(target: target, steps: steps, offer: offer,
-                                         journal: journal, dismissed: { [weak self] in
+              automatic, paired, PairingVault.load() != nil,
+              let session = PilotSession(target: nil, offer: offer, journal: journal, dismissed: { [weak self] in
                   guard let self else { return }
                   self.pilot = nil
                   self.entries = self.journal.entries
                   self.foreground()
               }), session.present() else { return false }
-        invalidate()
         pilot = session
         return true
     }
 
     func setAutomatic(_ value: Bool) {
         guard !value || paired else { return }
+        policy.invalidate()
         automatic = value
         UserDefaults.standard.set(value, forKey: Self.preference)
     }
@@ -120,6 +102,7 @@ import UniformTypeIdentifiers
 
     func read(_ url: URL) async {
         guard pilot == nil, !importing else { return }
+        policy.invalidate()
         importing = true
         defer { importing = false }
         let data = await Task.detached(priority: .userInitiated) { () -> Data? in

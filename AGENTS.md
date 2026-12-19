@@ -4,7 +4,7 @@ This file applies to the whole repository. It is written for humans and coding a
 
 ## Start with the user's path
 
-The owner opens MusePilot-Runner. After a one-time opt-in, MuseMouse connects and opens Muse. The owner asks Muse to use their phone. Preserve that flow and the optional manual, local-only example. An ordinary app launch, file import, notification, activity or network request must never start a session.
+The owner opens MusePilot-Runner. After a one-time opt-in, MuseMouse connects and opens Muse. The owner asks Muse to use their phone. Keep the Runner as the only session entry point. Each launch can start at most one session. An ordinary app launch, file import, notification, activity or network request must never start a session.
 
 - Use Swift 6, complete concurrency checking, iPhone portrait and the deployment target in `project-core.yml`. XcodeGen owns `MuseMouse.xcodeproj`. Change `project-core.yml` for shared products or `project.yml` for the optional activity.
 - Keep UIKit, ActivityKit and XCTest UI access on the appropriate actor. Keep user interaction responsive. The app, widget and test process have distinct lifetimes.

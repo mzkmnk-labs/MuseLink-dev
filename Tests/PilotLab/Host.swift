@@ -19,7 +19,7 @@ import SwiftUI
                 try? await Task.sleep(for: .milliseconds(650))
                 let flag = FileManager.default.temporaryDirectory.appendingPathComponent("multi-app")
                 let automatic = FileManager.default.fileExists(atPath: flag.path)
-                owner = PilotSession(target: automatic ? nil : .board, steps: [], offer: ticket, journal: Journal(), dismissed: {})
+                owner = PilotSession(target: automatic ? nil : .board, offer: ticket, journal: Journal(), dismissed: {})
                 _ = owner?.present()
             }
             .onChange(of: phase) { _, next in
