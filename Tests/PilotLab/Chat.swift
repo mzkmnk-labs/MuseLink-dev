@@ -9,16 +9,23 @@ import SwiftUI
     private let mode = try? String(contentsOf:
         FileManager.default.temporaryDirectory.appendingPathComponent("pilot-test-case"), encoding: .utf8)
 
+    private var request: String {
+        switch mode {
+        case "--roam", "--move": "Find the smallest number on Board. Type 東京 followed by that number in Writer."
+        case "--roam-scroll": "Scroll down in Board. Type the title of the mountain card in Writer."
+        case "--roam-pages": "Go to the next page in Board. Type the title of the sea card in Writer."
+        case "--page-cycle": "Move to the next page in Board and back three times."
+        case "--many": "Open the counter and advance to 7."
+        default: "Show the stopwatch and switch to the timer. Don’t start either."
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             VStack(spacing: 24) {
                 Label("Offline chat", systemImage: "bubble.left.and.bubble.right")
                     .font(.title2.bold())
-                Text(mode == "--roam" || mode == "--move" ? "Find the smallest number on Board. Type 東京 followed by that number in Writer." :
-                     mode == "--roam-scroll" ? "Scroll down in Board. Type the title of the mountain card in Writer." :
-                     mode == "--roam-pages" ? "Go to the next page in Board. Type the title of the sea card in Writer." :
-                     mode == "--many" ? "Open the counter and advance to 7." :
-                     "Show the stopwatch and switch to the timer. Don’t start either.")
+                Text(request)
                     .font(.headline).lineSpacing(5).padding(20)
                     .foregroundStyle(.white).background(.blue, in: .rect(cornerRadius: 22))
                 Text("Simulator only · No data sent to Muse")

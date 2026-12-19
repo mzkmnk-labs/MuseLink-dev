@@ -87,6 +87,7 @@ Home stops the session. Use **Stop** in MuseLink or on its Live Activity when av
 | `P04` | Check the transfer folder. The helper never overwrites an existing pairing file. |
 | `P07` / `P12` | Approval expired or Bluetooth disconnected. Restart the helper if it exited. Select MG-mac again and watch the Mac. |
 | `P03` | Account verification failed. Check Muse sign-in and connectivity. No file was created. |
+| `U28` | The app looked unchanged after input. Check the page and any row actions before continuing. A horizontal swipe can act on a list item even when there is no visible change. Do not repeat the gesture automatically. |
 | `U51` or `U65` / `M42` | Time ran short or iOS ended background execution. Check the app first. Earlier steps may have run. For a new request, ask only for the remaining steps. A clear sequence of tab names in one app can use a single call. |
 | Muse does not open or stops after one screen | Open Muse first and prepare a draft. Reopen the Runner and send immediately when Muse appears. Check **Activity → Copy latest session**. |
 

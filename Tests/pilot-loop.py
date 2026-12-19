@@ -23,10 +23,10 @@ BROWSE = ("--scroll", "--pages")
 STOPPED = ("--stop", "--leave", "--no-tab", *RESTRICTED)
 TRANSFER = {"--roam-scroll": ("--scroll", "RIVER", "SUMMIT", "up"),
             "--roam-pages": ("--pages", "FOREST", "OCEAN", "left")}
-ROAMING = (*TRANSFER, "--recover-tabs", "--path-tabs", "--idle-image", "--roam", "--move", "--many",
+ROAMING = (*TRANSFER, "--page-cycle", "--recover-tabs", "--path-tabs", "--idle-image", "--roam", "--move", "--many",
            "--no-field", "--chat-exit", "--live-stop", "--home", "--roam-secure", "--missing")
 CONTROLS = ("--elements", "--path", "--partial", "--danger")
-WARMABLE = {"--roam", "--move", "--many", "--roam-secure", "--path-tabs", *TRANSFER, *CONTROLS}
+WARMABLE = {"--page-cycle", "--roam", "--move", "--many", "--roam-secure", "--path-tabs", *TRANSFER, *CONTROLS}
 DECISIONS = ("--decline", "--confirm", "--unchanged", "--row")
 MODES = {"--normal", "--stale", "--handoff", *TABS, *BROWSE, *STOPPED, *DECISIONS, *ROAMING, *CONTROLS}
 
@@ -243,6 +243,22 @@ def multi_app(call, reader, mode, wait_for_chat=None):
         return
     if mode == "--recover-tabs":
         return tabs(call, reader, (1.3, 1.3), roaming=True)
+    if mode == "--page-cycle":
+        # Read each returned image before reversing. A drag can return
+        # without moving the page. Never repeat it or infer a change from U48.
+        image, rows = observe(call("board", "phone.open", {"app": "board"}), "board")
+        assert "FOREST" in values(rows) and "OCEAN" not in values(rows)
+        for i in range(6):
+            direction, before, after = (("left", "FOREST", "OCEAN") if i % 2 == 0
+                                        else ("right", "OCEAN", "FOREST"))
+            args = {"frame": image["frame"], "direction": direction}
+            if i in (2, 3):
+                args.update(center_x=515, center_y=520, distance=460)
+            image, rows = observe(call(f"advance-{i}", "phone.swipe", args), "board")
+            assert image["input_performed"] and image["screen_changed"]
+            assert after in values(rows) and before not in values(rows)
+        assert call("end", "phone.finish", {"frame": image["frame"], "outcome": "complete"})["ok"]
+        return
     if mode == "--path-tabs":
         # Use the Japanese labels on a live tab bar with an updating clock.
         # The intermediate stopwatch screen must stay on the Simulator.
@@ -461,7 +477,8 @@ def decide(call, reader, mode):
     if mode == "--row":
         params = {"frame": payload["frame"], "direction": "left"}
         payload, rows = pixels(call("row", "phone.swipe", params), reader, frames)
-        assert payload["screen_changed"] and any(row["value"] == "INFO" for row in rows), rows
+        titles = {row["value"] for row in rows}
+        assert payload["screen_changed"] and "INFO" in titles and "ACTIVATED" not in titles
         print("Verified the synthetic INFO row action was revealed without tapping it.", flush=True)
     else:
         for label in ("STAY", "OPEN"):
@@ -552,7 +569,7 @@ def verify_journal(container, started, mode):
                     assert not {"U08", "U29", "U30", "U42"}.intersection(recent)
                     expected, images, result = {
                         **{name: (3, 5, "U13") for name in TRANSFER},
-                        "--live-stop": (0, 1, "U14"),
+                        "--live-stop": (0, 1, "U14"), "--page-cycle": (6, 7, "U13"),
                         "--missing": (0, 0, "U61"), "--move": (2, 5, "U13"), "--home": (0, 1, "U44"),
                         "--roam": (2, 4, "U13"), "--many": (7, 11, "U13"), "--no-field": (0, 1, "U62"),
                         "--recover-tabs": (2, 3, "U13"), "--path-tabs": (2, 2, "U13"),
@@ -579,7 +596,7 @@ def verify_journal(container, started, mode):
                     assert recent.count("U07") == images + int(mode == "--path-tabs")
                     assert recent.count("U72") == int(mode == "--path-tabs") and "U73" not in recent
                     assert recent.count("U17") == int(mode == "--roam-scroll")
-                    assert recent.count("U54") == int(mode == "--roam-pages")
+                    assert recent.count("U54") == {"--roam-pages": 1, "--page-cycle": 6}.get(mode, 0)
                     opens = {"--move": 3, "--roam": 2, "--chat-exit": 0}.get(mode, 2 if mode in TRANSFER else 1)
                     assert recent.count("U59") == opens
                     assert recent.count("U63") == recent.count("U59") - int(mode == "--missing")
@@ -694,6 +711,8 @@ def exercise(mode, *, install=True, warm=False, method="coordinates"):
     indicator = flag.with_name("pilot-danger")
     indicator.unlink(missing_ok=True)
     board = TRANSFER[mode][0] if mode in TRANSFER else mode
+    if mode == "--page-cycle":
+        board = "--pages"
     if mode == "--delayed-path":
         board = "--cold-tabs"
     if mode in ("--idle-image", "--recover-tabs", "--path-tabs"):

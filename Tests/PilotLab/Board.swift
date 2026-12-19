@@ -10,6 +10,7 @@ import SwiftUI
     @State private var values: [Int] = Self.draw(excluding: nil)
     @State private var count = 0
     @State private var failed = false
+    @State private var rowActivated = false
     private let mode = try? String(contentsOf:
         FileManager.default.temporaryDirectory.appendingPathComponent("pilot-test-case"), encoding: .utf8)
 
@@ -25,12 +26,17 @@ import SwiftUI
             switch mode {
             case "--tabs", "--cold-tabs", "--from-muse", "--budget": TabExercise()
             case "--scroll", "--pages": BrowseExercise(pages: mode == "--pages")
-            case "--row": List(1...18, id: \.self) { row in
-                Text("Test row \(row)").frame(height: 56)
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        Button("INFO") {}.tint(.blue)
+            case "--row":
+                if rowActivated {
+                    Text("ACTIVATED").font(.largeTitle.bold())
+                } else {
+                    List(1...18, id: \.self) { row in
+                        Text("Test row \(row)").frame(height: 56)
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                Button("INFO") { rowActivated = true }.tint(.blue)
+                            }
                     }
-            }
+                }
             case "--unchanged": UnchangedExercise()
             case "--elements": ElementsExercise()
             case "--path", "--partial": PathExercise()

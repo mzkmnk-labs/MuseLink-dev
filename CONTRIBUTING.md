@@ -62,6 +62,7 @@ Keep the virtual environment and `SDK` from the protocol checks active. PilotLab
 ```sh
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --elements --path --path-tabs --partial --danger
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --roam --move --roam-scroll --roam-pages --many
+bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --page-cycle --pages --row
 bash scripts/test-pilot-loop.sh "$SDK" --alert --secure --no-field --wrong-source --stop
 # Optional interactive check, run separately on a Dynamic Island Simulator
 bash scripts/test-pilot-loop.sh "$SDK" --live-stop
@@ -69,6 +70,8 @@ xcrun simctl shutdown "$MUSELINK_TEST_SIMULATOR"
 ```
 
 The `--path-tabs` case opens a test tab bar and follows two Japanese labels in one call. The `--danger` case starts three sessions to check that a simulated Delete button stays untouched through coordinates, an element number and a path.
+
+The `--page-cycle` case uses a paged SwiftUI view. It checks every image in three round trips, including a pair with an explicit center and distance. A return from XCTest alone does not count as a page change. The `--row` case checks that a swipe reveals a list action and leaves it untouched.
 
 To measure latency, run `bash scripts/test-pilot-loop.sh "$SDK" --delayed-path --budget --tabs --cold-tabs`. Both `--delayed-path` and `--cold-tabs` start a stopped test app and wait 10.5 seconds after receiving its first image. The path checks the intermediate screen locally. The individual taps in `--cold-tabs` wait another 6.5 seconds after receiving the second image. This stress test fails if a slow launch leaves too little time to reach the last tab. Compare it with `--tabs`, which prelaunches the same fixture. Separately, `--budget` requires the short iOS allowance and expects a time-limit reply with no second input.
 

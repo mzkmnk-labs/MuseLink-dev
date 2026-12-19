@@ -411,8 +411,19 @@ final class MusePilot: XCTestCase {
                     guard validContact(motion, frame: before) else { await fail(.unsafeScreen); return }
                     let start = target.coordinate(withNormalizedOffset: vector(point))
                     let finish = target.coordinate(withNormalizedOffset: vector(destination))
-                    if case .tap = motion { input = { start.tap() } }
-                    else { input = { start.press(forDuration: 0.08, thenDragTo: finish) } }
+                    if case .tap = motion {
+                        input = { start.tap() }
+                    } else if abs(point.x - destination.x) >= 400 {
+                        // A slow drag can settle back on the same page. Give long
+                        // horizontal swipes a consistent release without extending
+                        // the reviewed path or retrying an input.
+                        input = {
+                            start.press(forDuration: 0.08, thenDragTo: finish,
+                                        withVelocity: XCUIGestureVelocity(rawValue: 900), thenHoldForDuration: 0)
+                        }
+                    } else {
+                        input = { start.press(forDuration: 0.08, thenDragTo: finish) }
+                    }
                 }
                 guard clearForCapture(), .now < end else { await fail(.unsafeScreen); return }
                 // The host must still be able to approve this exact gesture.
