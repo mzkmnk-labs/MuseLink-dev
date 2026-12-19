@@ -84,5 +84,5 @@ Warm fixtures prelaunch only test apps to separate cold startup cost from a shor
 - Use synthetic inputs and include a regression test. Keep setup and privacy documentation accurate in both languages.
 - Run the relevant checks from the [verification guide](.agents/skills/muselink-verification/SKILL.md), then `make verify`. Report any checks skipped.
 - Inspect the staged files and run `git diff --cached --check`. Never contribute local credentials, identifiers, logs, screenshots of personal data, generated projects or signing products.
-- Keep CI on standard GitHub-hosted runners with read-only permissions. Pin external actions by commit and verify binary checksums. Signing and owner sessions stay outside CI.
+- Keep CI on standard GitHub-hosted runners with read-only permissions, started only by a push or a pull request. Pin external actions by commit and verify binary checksums. Secrets, signing and owner sessions stay outside CI.
 - Submit code you have the right to distribute under [Apache-2.0](LICENSE). Record applicable third-party notices and the changes made to adapted files.
