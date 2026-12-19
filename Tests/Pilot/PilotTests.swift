@@ -518,6 +518,17 @@ import UIKit
             let received = try await app.next(until: .now + .seconds(3))
             expectEqual(received, event)
         }
+        // A mixed-version pair must still agree on the terminal refusal.
+        enum EarlierPacket: Codable, Equatable { case blocked(PilotBlock) }
+        let old = try JSONEncoder().encode(EarlierPacket.blocked(.unstable))
+        expectEqual(try JSONDecoder().decode(PilotPacket.self, from: old), .blocked(.unstable))
+        for stage in PilotOpeningTimeout.allCases {
+            let packet = PilotPacket.blocked(.unstable, opening: stage)
+            try peer.send(packet)
+            expectEqual(try await app.next(until: .now + .seconds(3)), packet)
+            let encoded = try JSONEncoder().encode(packet)
+            expectEqual(try JSONDecoder().decode(EarlierPacket.self, from: encoded), .blocked(.unstable))
+        }
         do { _ = try await peer.next(until: .now + .milliseconds(75)); expect(false) }
         catch TapFault.timeout { expect(true) }
         expect(peer.closed)
@@ -596,12 +607,26 @@ import UIKit
               let masked = sample(keyboard: 0.55), let tabs = sample(tabs: true) else { expect(false); return }
         var stability = PilotFrame.Stability()
         // A moving opening cover must not count towards either end of a stable pair.
-        for sample in [clear, small, moving, clear, small] { expect(!stability.accept(sample)) }
+        expectEqual(stability.openingTimeout, .noSample)
+        expect(!stability.accept(clear))
+        expectEqual(stability.openingTimeout, .oneSample)
+        expect(!stability.accept(small))
+        expectEqual(stability.openingTimeout, .needsConfirmation)
+        for sample in [moving, clear] {
+            expect(!stability.accept(sample))
+            expectEqual(stability.openingTimeout, .largeChange)
+        }
+        expect(!stability.accept(small))
+        expectEqual(stability.openingTimeout, .needsConfirmation)
         expect(stability.accept(clear))
+        expectEqual(stability.openingTimeout, .finalReview)
         expect(!stability.accept(masked))
+        expectEqual(stability.openingTimeout, .geometryChanged)
         expect(stability.accept(masked))
+        expectEqual(stability.openingTimeout, .finalReview)
         expect(!stability.accept(clear))
         expect(!stability.accept(tabs))
+        expectEqual(stability.openingTimeout, .geometryChanged)
         expect(!stability.accept(clear))
         expect(!stability.accept(small, around: spot))
         expect(!stability.accept(clear, around: spot))

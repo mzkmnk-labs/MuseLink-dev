@@ -575,7 +575,8 @@ import UIKit
         case .fieldRejected(let issue):
             log(issue.mark)
             throw LinkFailure.stopped(.pilotNoField)
-        case .blocked(let block):
+        case .blocked(let block, let opening):
+            if case .open = packet, block == .unstable, let opening { log(opening.mark) }
             log(block.mark)
             throw LinkFailure.stopped(.pilotUnsafe)
         case .unsafeScreen: throw LinkFailure.stopped(.pilotUnsafe)
@@ -859,6 +860,19 @@ private extension PilotBlock {
         case .keyboardMask: .pilotKeyboardMask
         case .image: .pilotImageFailed
         case .unstable: .pilotUnstable
+        }
+    }
+}
+
+private extension PilotOpeningTimeout {
+    var mark: Mark {
+        switch self {
+        case .noSample: .pilotNoSample
+        case .oneSample: .pilotOneSample
+        case .geometryChanged: .pilotGeometryChanged
+        case .largeChange: .pilotLargeChange
+        case .needsConfirmation: .pilotNeedsSample
+        case .finalReview: .pilotFinalReview
         }
     }
 }

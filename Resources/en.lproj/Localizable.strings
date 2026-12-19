@@ -140,7 +140,13 @@
 "Say “Use my phone. Open Clock and show the stopwatch. Don’t start it.” Stay in Muse while it connects." = "Say “Use my phone. Open Clock and show the stopwatch. Don’t start it.” Stay in Muse while it connects.";
 "Screen change detected" = "Screen change detected";
 "Screen check failed" = "Screen check failed";
-"Screen did not settle" = "Screen did not settle";
+"Screen verification incomplete" = "Screen verification incomplete";
+"No screen sample verified in time" = "No screen sample verified in time";
+"Only one screen sample verified" = "Only one screen sample verified";
+"Screen size or mask changed" = "Screen size or mask changed";
+"Large visual change detected" = "Large visual change detected";
+"Small change needed another check" = "Small change needed another check";
+"Time ran out during final screen review" = "Time ran out during final screen review";
 "Screen read" = "Screen read";
 "Screen rechecked" = "Screen rechecked";
 "Screen shared with Muse" = "Screen shared with Muse";

@@ -300,6 +300,11 @@ enum PilotBlock: String, Codable, Error {
     case systemAlert, appAlert, secureField, keyboardMask, image, unstable
 }
 
+/// Last evidence available in the current sampling sequence at expiry.
+enum PilotOpeningTimeout: String, Codable, CaseIterable, Error {
+    case noSample, oneSample, geometryChanged, largeChange, needsConfirmation, finalReview
+}
+
 enum PilotFieldIssue: String, Codable, Error {
     case missing, ambiguous, changed, expired
 }
@@ -312,7 +317,7 @@ enum PilotPacket: Codable, Equatable {
     case preview(String, Data, changed: Bool?, words: [PilotWord]?, canType: Bool? = nil, details: PilotDetails? = nil)
     case refreshed(String, Data, nearInput: Bool, words: [PilotWord]?, details: PilotDetails? = nil)
     case perform(String, PilotMotion, expected: PilotElement? = nil)
-    case blocked(PilotBlock), fieldRejected(PilotFieldIssue), dispatching
+    case blocked(PilotBlock, opening: PilotOpeningTimeout? = nil), fieldRejected(PilotFieldIssue), dispatching
     case ownerRequired
     case prepared, commit, inputReturned, cancel, unsafeScreen, changedScreen, leftApp, expired
 }

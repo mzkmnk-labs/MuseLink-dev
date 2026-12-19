@@ -133,9 +133,15 @@ final class MusePilot: XCTestCase {
     }
 
     private struct Sampling {
+        let opening: Bool
         var earliest = ContinuousClock.now
         var adjacent: Surface?
         var stability = PilotFrame.Stability()
+
+        var timeout: any Error {
+            if opening { return stability.openingTimeout }
+            return PilotBlock.unstable
+        }
     }
 
     private func read(_ sampling: inout Sampling,
@@ -144,8 +150,7 @@ final class MusePilot: XCTestCase {
             sampling.adjacent = nil
             try await Task.sleep(until: min(sampling.earliest, deadline), clock: .continuous)
         }
-        guard .now < deadline else { throw PilotBlock.unstable }
-        let opening = roaming && last == nil
+        guard .now < deadline else { throw sampling.timeout }
         let started = ContinuousClock.now
         // Discard a transient, unusable sample. Start again with every
         // protection check, never retry a blocked surface or a gesture.
@@ -155,13 +160,13 @@ final class MusePilot: XCTestCase {
             sampling.adjacent = nil
             guard before.keyboard != .invalid else { continue }
             guard visible else { throw LostForeground() }
-            guard .now < deadline else { throw PilotBlock.unstable }
-            sampling.earliest = (opening ? .now : started) + .milliseconds(150)
+            guard .now < deadline else { throw sampling.timeout }
+            sampling.earliest = (sampling.opening ? .now : started) + .milliseconds(150)
             let image = autoreleasepool {
                 PilotFrame.sample(target.screenshot().image, tabBar: before.tabs, keyboardTop: before.keyboard.top)
             }
             guard visible else { throw LostForeground() }
-            if opening {
+            if sampling.opening {
                 // During app opening, one live check between consecutive
                 // captures can verify both sides. Never carry it over a wait.
                 await Task.yield()
@@ -184,9 +189,10 @@ final class MusePilot: XCTestCase {
                          expectingKeyboard: Bool = false) async throws -> PilotFrame {
         let deadline = min(end, .now + .seconds(3))
         let keyboardDeadline = min(deadline, .now + .milliseconds(950))
-        var sampling = Sampling()
+        var sampling = Sampling(opening: roaming && last == nil)
         var local: PilotFrame?
-        while visible && .now < deadline {
+        while .now < deadline {
+            guard visible else { throw LostForeground() }
             let next = try await read(&sampling, until: deadline)
             guard .now < deadline else { break }
             // A search sheet may look stable before its keyboard appears.
@@ -211,7 +217,7 @@ final class MusePilot: XCTestCase {
             }
         }
         guard visible else { throw LostForeground() }
-        throw PilotBlock.unstable
+        throw sampling.timeout
     }
 
     private func fail(_ reason: PilotPacket) async {
@@ -374,6 +380,7 @@ final class MusePilot: XCTestCase {
     func run() async throws {
         do { try await drive() }
         catch is LostForeground { await fail(.leftApp) }
+        catch let stage as PilotOpeningTimeout { await fail(.blocked(.unstable, opening: stage)) }
         catch let block as PilotBlock { await fail(.blocked(block)) }
         catch let issue as PilotFieldIssue { await fail(.fieldRejected(issue)) }
     }

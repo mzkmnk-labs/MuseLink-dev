@@ -78,17 +78,21 @@ struct PilotFrame {
     struct Stability {
         private var prior: Sample?
         private var confirming = false
+        private(set) var openingTimeout: PilotOpeningTimeout = .noSample
 
         mutating func accept(_ sample: Sample, around point: PilotPoint? = nil, through end: PilotPoint? = nil) -> Bool {
             defer { prior = sample }
             guard let prior, sample.size == prior.size, sample.keyboardTop == prior.keyboardTop,
                   sample.visibleBottom == prior.visibleBottom else {
+                openingTimeout = prior == nil ? .oneSample : .geometryChanged
                 confirming = false
                 return false
             }
             let change = PilotFrame.compare(sample.grid, prior.grid, around: point, through: end)
             defer { confirming = change.settled }
-            return change.settled && (point != nil || change.total <= 22 || confirming)
+            let accepted = change.settled && (point != nil || change.total <= 22 || confirming)
+            openingTimeout = accepted ? .finalReview : (change.settled ? .needsConfirmation : .largeChange)
+            return accepted
         }
     }
 

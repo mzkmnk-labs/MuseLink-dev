@@ -140,7 +140,13 @@
 "Say “Use my phone. Open Clock and show the stopwatch. Don’t start it.” Stay in Muse while it connects." = "「スマホ操作して。時計でストップウォッチを表示して。開始はしないで」と伝え、Museを開いたままお待ちください。";
 "Screen change detected" = "画面の変化を確認";
 "Screen check failed" = "画面の確認に失敗";
-"Screen did not settle" = "画面が安定しませんでした";
+"Screen verification incomplete" = "画面の確認が完了しませんでした";
+"No screen sample verified in time" = "最初の画像を時間内に確認できませんでした";
+"Only one screen sample verified" = "確認できた画像は1枚だけでした";
+"Screen size or mask changed" = "画面サイズまたはマスク範囲が変わりました";
+"Large visual change detected" = "画面に大きな変化がありました";
+"Small change needed another check" = "小さな変化があり、追加の確認が必要でした";
+"Time ran out during final screen review" = "画面の最終確認中に時間切れになりました";
 "Screen read" = "画面を読み取り";
 "Screen rechecked" = "画面を再確認";
 "Screen shared with Muse" = "Museに画面を送信";

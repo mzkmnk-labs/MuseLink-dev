@@ -59,6 +59,8 @@ A horizontal swipe defaults to 46% of the image width. For travel of at least 40
 
 The Runner has up to three seconds to verify that a screen has settled. It compares consecutive masked samples before preparing a JPEG for Muse. During app opening, one live check between adjacent captures can verify both sides. A wait invalidates that check. A change in mask or a large movement resets the comparison. If the Runner cannot verify stability in time, it reports `U91` and shares no image.
 
+The host records `U63` when it receives the foreground confirmation. The Runner starts its own screen check without waiting for the host to log that event. The interval between host entries cannot measure the Runner's sampling time. When the first check after `phone.open` times out, one code before `U91` describes the last completed step in the current sampling sequence. A discarded sample restarts that sequence.
+
 The monotonic session clock starts before connecting. It allows **up to 180 seconds**, including the time spent writing a request. Frames expire after 40 seconds, with an earlier host cutoff for input. A normal exchange has up to 22 seconds and an entire path up to 36 seconds. In automatic mode, XCTest can wait longer for animations during app activation or a single committed input. Once the Runner acknowledges activation or the host commits the input, the host can report pending status after about 12 seconds per request. The session and iOS deadlines still apply. Each subsequent capture is bounded separately and the result must pass the frame age check. Each precommit needs over 3.5 seconds left for a result.
 
 Each image includes two estimates at the time of the response. `remaining_seconds` covers the session and the current iOS allowance. `input_window_seconds` also accounts for the host's frame age limit and the 3.5-second reserve. Both are rounded down. Delivery, decision and local validation take time, so neither guarantees that a gesture can complete. Prefer one `phone.path` for clearly named navigation in one app. Stop when the window is zero. If a time check rejects a new input with `U51`, the host revokes the Runner and attempts to report the reason before disconnecting. Earlier actions may have run. Do not replay them.
@@ -81,6 +83,10 @@ The custom Live Activity can be disabled by iOS or omitted during signing. The a
 | `M20`, `M23`, `M35`, `M30`, `U05` | Opening the link, exchanging greetings, registering and becoming ready |
 | `M43`, `U13` | Finish requested, then normal local completion. A rejected request can be followed by `U26` or `U98` instead |
 | `M44` | The host could not confirm sending the terminal reply. The Runner was already revoked |
+| `M45`, `M46` | No masked sample completed in time, or only one completed |
+| `M47` | The last two samples differed in screen size or masking geometry |
+| `M48`, `M49` | The last comparison showed a large change, or a small change still needed another comparison |
+| `M50` | Samples passed the stability check, but encoding and final safety checks did not finish in time |
 | `M60`–`M62`, `M63`–`M70` | Gateway routing failure and possible wake or recovery. A routing failure alone does not identify the cause |
 | `U57`, `U58`, `U59`, `U20`, `U63` | Automatic session, Muse is visible, target requested, Runner is about to activate it, target entered |
 | `U07`, `U12` | Screen checked locally, image transmitted to the peer |
@@ -97,7 +103,7 @@ The custom Live Activity can be disabled by iOS or omitted during signing. The a
 | `U82`, `U83` | Tap requested by element number or coordinates |
 | `U84`, `U85` | App activation or input pending, peer requested collection via `phone.screen` |
 | `U86`, `U87`, `U88` | System alert, app alert, secure field |
-| `U89`, `U90`, `U91` | Unverified keyboard mask, portrait image preparation failed, screen did not settle |
+| `U89`, `U90`, `U91` | Unverified keyboard mask, portrait image preparation failed, screen verification incomplete |
 | `U92` | A smaller masked image fit the existing size limit |
 | `U93`, `U94`, `U95`, `U96` | No verified editor for this tap, ambiguous hit or conflicting focus, field identity or position changed, delayed check expired |
 | `U97`, `U98` | Pending response sent, additional command blocked while waiting |

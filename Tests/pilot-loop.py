@@ -237,6 +237,10 @@ def multi_app(call, reader, mode, wait_for_chat=None):
         app = "board" if mode == "--roam-secure" else "writer"
         blocked = call("blocked", "phone.open", {"app": app})
         assert not blocked["ok"] and "payload" not in blocked and "data_base64" not in str(blocked)
+        # Local reasons must not expose which protection or sampling step stopped the read.
+        assert set(blocked) == {"method", "id", "ok", "error"}
+        assert blocked["error"] == ("Session ended. The screen could not be safely shared. "
+                                    "Ask the owner to check the phone. Do not retry.")
         return
     if mode == "--live-stop":
         observe(call("open", "phone.open", {"app": "board"}), "board")
@@ -728,7 +732,9 @@ def verify_journal(container, started, mode):
                     if mode == "--duplicate-field":
                         assert recent[-2:] == ["U94", "U62"] and recent.count("U83") == 1
                     if mode == "--unstable-screen":
-                        assert recent[-3:] == ["U63", "U91", "U23"]
+                        assert recent[-4:] == ["U63", "M48", "U91", "U23"]
+                    else:
+                        assert not {"M45", "M46", "M47", "M48", "M49", "M50"}.intersection(recent)
                     if mode in ("--dense-field", "--opening-field"):
                         assert recent.index("U92") < recent.index("U07")
                     if mode == "--refresh-field":
