@@ -772,7 +772,11 @@ def verify_journal(container, started, mode):
                     assert recent[-2:] == ["U55" if mode == "--decline" else "U56", "U13"]
                 elif mode == "--budget":
                     assert "U40" in recent and "U39" not in recent, "requires the short background grant"
-                    assert recent.count("U15") == 2 and recent[-2:] == ["U15", "U51"]
+                    # Both requests identify a coordinate tap. Only the first
+                    # can reach commitment, dispatch and return from XCTest.
+                    assert [c for c in recent if c in {"U15", "U82", "U83", "U10", "U99", "U48", "U51"}] == [
+                        "U15", "U83", "U10", "U99", "U48", "U15", "U83", "U51"]
+                    assert recent[-3:] == ["U15", "U83", "U51"]
                     assert not {"U29", "M42", "U13"}.intersection(recent)
                 elif mode in (*TABS, *BROWSE, *DECISIONS, "--elements", "--path"):
                     assert recent[-2:] == ["U49", "U13"]
