@@ -885,8 +885,8 @@ def exercise(mode, *, install=True, warm=False, method="coordinates"):
     assert mode in MODES or mode in FINISH
     products = Path(sys.argv[1])
     for name in (DRIVER, HOST, HOST + ".board", HOST + ".chat", HOST + ".writer"):
-        if mode in FINISH and not install and name == HOST:
-            # Let the next owner launch replace the previous host itself.
+        if mode in FINISH and not install and name in (DRIVER, HOST):
+            # A forced restart could hide a stuck Runner or stale host.
             continue
         sim("terminate", name, optional=True)
     if install:
