@@ -135,8 +135,10 @@ final class MusePilot: XCTestCase {
     /// XCUIApplication may report foreground before the transition has
     /// finished. Never publish a half-scaled image, and never replace the
     /// frame that the observer chose to use while rechecking it.
-    private func settled(_ point: PilotPoint? = nil, through finish: PilotPoint? = nil) async throws -> PilotFrame? {
+    private func settled(_ point: PilotPoint? = nil, through finish: PilotPoint? = nil,
+                         expectingKeyboard: Bool = false) async throws -> PilotFrame? {
         let deadline = min(end, .now + .seconds(3))
+        let keyboardDeadline = min(deadline, .now + .milliseconds(950))
         var sampled = ContinuousClock.now
         guard var prior = read() else { return nil }
         var checkedTransition = false
@@ -154,7 +156,9 @@ final class MusePilot: XCTestCase {
                 // A newly displayed button may still be releasing its highlight.
                 // Take one more sample on a small transition, then allow
                 // continuously updating labels such as a stopwatch.
-                if point != nil || change.total <= 22 || checkedTransition {
+                // A search sheet may look stable before its keyboard appears.
+                let waiting = expectingKeyboard && next.keyboardTop == nil && .now < keyboardDeadline
+                if !waiting && (point != nil || change.total <= 22 || checkedTransition) {
                     guard clearForCapture() else { return nil }
                     if point == nil && (reading == .hints || prior.jpeg != next.jpeg) {
                         recognition?.cancel()
@@ -330,6 +334,7 @@ final class MusePilot: XCTestCase {
             }
             guard visible else { await fail(.leftApp); return }
 
+            var expectingKeyboard = false
             var changed: Bool?
             var verification: PilotReadback?
             var typed: (FieldAnchor, String?, String)?
@@ -434,6 +439,10 @@ final class MusePilot: XCTestCase {
                 guard latestKeyboard != .invalid, latestKeyboard.top == before.keyboardTop,
                       clearForCapture() else { await fail(.unsafeScreen); return }
                 guard .now < cutoff, grant.spend(key, motion, now: now) else { return }
+                if case .tap(let tap) = motion, roaming, before.keyboardTop == nil {
+                    expectingKeyboard = expected?.role == .field ||
+                        review.samples.contains { $0.role == .field && $0.center == tap }
+                }
                 input()
                 field = nil
                 // An XCTest call returning is distinct from a screen change.
@@ -443,13 +452,22 @@ final class MusePilot: XCTestCase {
             default: return
             }
 
-            guard let result = try await settled(), let token = grant.observe(now: now) else {
+            guard let result = try await settled(expectingKeyboard: expectingKeyboard),
+                  let token = grant.observe(now: now) else {
                 await fail(visible ? .unsafeScreen : .leftApp)
                 return
             }
             if case .perform = packet, let last { changed = !last.matches(result) }
             if case .perform(_, .tap(let point), _) = packet {
                 field = editingAnchor(after: point, frame: result, appeared: last?.keyboardTop == nil)
+            } else if case .capture = packet, let anchor = field, result.keyboardTop != nil {
+                // A read may retain a verified tap, but cannot create one.
+                // Revalidate the same control and reject a different focus.
+                let current = editingAnchor(after: anchor.point, frame: result, appeared: false)
+                if current?.role != anchor.role || current?.identifier != anchor.identifier ||
+                    editingField(at: anchor) == nil || current?.point != anchor.point {
+                    field = nil
+                }
             } else {
                 field = nil
             }

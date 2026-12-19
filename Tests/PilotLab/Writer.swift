@@ -32,7 +32,9 @@ import SwiftUI
                         .padding(.vertical, 16)
                         .background(.white, in: .rect(cornerRadius: 16))
                         .overlay(RoundedRectangle(cornerRadius: 16).stroke(editing ? .teal : .gray, lineWidth: 2))
-                    if text.hasPrefix("東京"), text.count == 5, text.suffix(3).allSatisfy(\.isNumber) {
+                    if mode == "--refresh-field", text == "東京駅" {
+                        Text("STATION").font(.title.bold())
+                    } else if text.hasPrefix("東京"), text.count == 5, text.suffix(3).allSatisfy(\.isNumber) {
                         Text("TOKYO").font(.title.bold()).foregroundStyle(.teal)
                         Text(String(text.suffix(3))).font(.system(size: 34, weight: .bold, design: .monospaced))
                     } else {
@@ -42,7 +44,7 @@ import SwiftUI
                 Text("Simulator only · No saving or sending").font(.footnote).foregroundStyle(.secondary)
                 Spacer()
             }
-            .padding(.top, mode == "--move" && !editing ? 300 : 90).padding(.horizontal, 28)
+            .padding(.top, (mode == "--move" || mode == "--refresh-field") && !editing ? 300 : 90).padding(.horizontal, 28)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(red: 0.93, green: 0.98, blue: 0.97))
             .preferredColorScheme(.light)

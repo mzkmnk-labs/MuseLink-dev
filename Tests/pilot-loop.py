@@ -23,10 +23,10 @@ BROWSE = ("--scroll", "--pages")
 STOPPED = ("--stop", "--leave", "--no-tab", *RESTRICTED)
 TRANSFER = {"--roam-scroll": ("--scroll", "RIVER", "SUMMIT", "up"),
             "--roam-pages": ("--pages", "FOREST", "OCEAN", "left")}
-ROAMING = (*TRANSFER, "--page-cycle", "--recover-tabs", "--path-tabs", "--idle-image", "--roam", "--move", "--many",
+ROAMING = (*TRANSFER, "--page-cycle", "--recover-tabs", "--path-tabs", "--idle-image", "--roam", "--move", "--refresh-field", "--many",
            "--no-field", "--chat-exit", "--live-stop", "--home", "--roam-secure", "--missing")
 CONTROLS = ("--elements", "--path", "--partial", "--danger")
-WARMABLE = {"--page-cycle", "--roam", "--move", "--many", "--roam-secure", "--path-tabs", *TRANSFER, *CONTROLS}
+WARMABLE = {"--page-cycle", "--roam", "--move", "--refresh-field", "--many", "--roam-secure", "--path-tabs", *TRANSFER, *CONTROLS}
 DECISIONS = ("--decline", "--confirm", "--unchanged", "--row")
 MODES = {"--normal", "--stale", "--handoff", *TABS, *BROWSE, *STOPPED, *DECISIONS, *ROAMING, *CONTROLS}
 
@@ -271,7 +271,23 @@ def multi_app(call, reader, mode, wait_for_chat=None):
         assert len(frames) == 2 and "TIMER" in values(rows)
         assert call("end", "phone.finish", {"frame": image["frame"], "outcome": "complete"})["ok"]
         return
-    if mode in ("--roam", "--move", *TRANSFER):
+    if mode == "--refresh-field":
+        image, _ = observe(call("open", "phone.open", {"app": "writer"}), "writer")
+        assert image["can_type"] is False
+        field, = [item for item in image["elements"] if item["role"] == "field"]
+        args = {"frame": image["frame"], "element": field["id"]}
+        image, _ = observe(call("focus", "phone.tap", args), "writer")
+        assert image["input_performed"] and image["can_type"] is True
+        image, _ = observe(call("refresh", "phone.screen", {}), "writer")
+        moved, = [item for item in image["elements"] if item["role"] == "field"]
+        assert moved["id"] == field["id"] and field["y"] - moved["y"] > 150
+        assert image["can_type"] is True
+        args = {"frame": image["frame"], "text": "東京駅"}
+        image, rows = observe(call("type", "phone.type", args), "writer")
+        assert image["input_performed"] and image["can_type"] is False
+        assert image["input_verification"] == "matched" and "STATION" in values(rows)
+        check_metadata(image, "東京駅")
+    elif mode in ("--roam", "--move", *TRANSFER):
         image, rows = observe(call("board", "phone.open", {"app": "board"}), "board")
         if mode in TRANSFER:
             _, origin, destination, direction = TRANSFER[mode]
@@ -570,6 +586,7 @@ def verify_journal(container, started, mode):
                     expected, images, result = {
                         **{name: (3, 5, "U13") for name in TRANSFER},
                         "--live-stop": (0, 1, "U14"), "--page-cycle": (6, 7, "U13"),
+                        "--refresh-field": (2, 4, "U13"),
                         "--missing": (0, 0, "U61"), "--move": (2, 5, "U13"), "--home": (0, 1, "U44"),
                         "--roam": (2, 4, "U13"), "--many": (7, 11, "U13"), "--no-field": (0, 1, "U62"),
                         "--recover-tabs": (2, 3, "U13"), "--path-tabs": (2, 2, "U13"),
@@ -600,8 +617,8 @@ def verify_journal(container, started, mode):
                     opens = {"--move": 3, "--roam": 2, "--chat-exit": 0}.get(mode, 2 if mode in TRANSFER else 1)
                     assert recent.count("U59") == opens
                     assert recent.count("U63") == recent.count("U59") - int(mode == "--missing")
-                    assert recent.count("U60") == int(mode in ("--roam", "--move", "--no-field", *TRANSFER))
-                    if mode in ("--roam", "--move", *TRANSFER):
+                    assert recent.count("U60") == int(mode in ("--roam", "--move", "--refresh-field", "--no-field", *TRANSFER))
+                    if mode in ("--roam", "--move", "--refresh-field", *TRANSFER):
                         assert recent.count("U74") == 1 and not {"U75", "U76"}.intersection(recent)
                     assert recent[-1] == result
                     if result == "U13":
