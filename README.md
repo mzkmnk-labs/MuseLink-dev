@@ -24,7 +24,7 @@ Opening MuseMouse Settings or importing a file never starts a session. You can s
 - Open a supported app or switch to another installed app with a known bundle ID. The list of installed apps stays private.
 - Read masked images, select numbered controls, tap coordinates, swipe in four directions and type one line into a focused ordinary field. A local comparison reports whether input matched.
 - Navigate a sequence of up to 20 named steps per request. Each step checks the current screen locally. Only the final observation goes back to Muse for that request.
-- Show a session phase, check count and time limit in a Live Activity or the iOS background progress display when available.
+- Show the session status and remaining time in a Live Activity or the iOS background progress display when available.
 
 There is **no fixed action count per session**. The session ends within three minutes and iOS can stop it earlier. App changes outside the session, stale screens, alerts, secure fields and uncertain input can interrupt the request. Some apps and controls will be unavailable. Signing can expire.
 

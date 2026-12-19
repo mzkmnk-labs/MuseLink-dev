@@ -17,8 +17,7 @@ import UIKit
     private let identifier = (Bundle.main.bundleIdentifier ?? "") + ".pilot." + UUID().uuidString
     private var event: ((Mark) -> Void)?
     private var progress: PilotProgress?
-    private var checks = 0
-    private var stage = PilotProgress.Stage.waiting
+    private var reporter = PilotProgress.Reporter()
     private var reporting: Task<Void, Never>?
 
     var running: Bool {
@@ -47,12 +46,11 @@ import UIKit
         PilotBudget.canBegin(timeLeft(before: deadline))
     }
 
-    func begin(started: ContinuousClock.Instant, stage: PilotProgress.Stage,
+    func begin(_ progress: PilotProgress,
                event: @escaping (Mark) -> Void) {
         guard !submitted, !ended else { return }
         self.event = event
-        self.progress = PilotProgress(started: started)
-        self.stage = stage
+        self.progress = progress
         submitted = true
         let scheduler = BGTaskScheduler.shared
         let registered = scheduler.register(forTaskWithIdentifier: identifier, using: .main) { [weak self] raw in
@@ -88,10 +86,12 @@ import UIKit
             }
         }
         guard registered else { event(.pilotDeclined); return }
+        let status = progress.status(at: .now)
+        let subtitle = progress.systemSubtitle(for: status)
         submission = Task.detached { [weak self, identifier] in
             guard !Task.isCancelled else { return }
             let request = BGContinuedProcessingTaskRequest(identifier: identifier,
-                                                            title: String(localized: "MuseMouse · Session time"), subtitle: String(localized: "Preparing the connection"))
+                                                          title: status.title, subtitle: subtitle)
             // Never queue work that might begin after the user's request.
             request.strategy = .fail
             do { try await BGTaskScheduler.shared.submitTaskRequest(request) }
@@ -101,18 +101,19 @@ import UIKit
 
     private func declined() { event?(.pilotDeclined) }
 
-    func update(_ stage: PilotProgress.Stage, checks: Int) {
-        self.checks = checks
-        self.stage = stage
+    func update(_ progress: PilotProgress) {
+        self.progress = progress
         publish()
     }
 
     private func publish() {
         guard !ended, let processing, !processing.progress.isCancelled,
-              let update = progress?.report(stage, at: .now) else { return }
-        processing.progress.completedUnitCount = update.elapsed
-        let title = String(localized: "MuseMouse · \(checks) screen checks")
-        processing.updateTitle(title, subtitle: update.subtitle)
+              let progress, let update = reporter.report(progress, at: .now) else { return }
+        if update.status.active {
+            processing.progress.totalUnitCount = max(1, progress.started.duration(to: progress.deadline).components.seconds)
+            processing.progress.completedUnitCount = min(update.elapsed, processing.progress.totalUnitCount - 1)
+        }
+        processing.updateTitle(update.status.title, subtitle: progress.systemSubtitle(for: update.status))
         if update.logSample { event?(.pilotTimeReported) }
     }
 
@@ -153,7 +154,7 @@ import UIKit
         if lease != .invalid { UIApplication.shared.endBackgroundTask(lease); lease = .invalid }
     }
 
-    func finish(success: Bool, dismissing: Task<Void, Never>? = nil) {
+    func finish(success: Bool, expired: Bool, dismissing: Task<Void, Never>? = nil) {
         guard !ended else { return }
         ended = true
         event = nil
@@ -179,6 +180,9 @@ import UIKit
         if let processing {
             processing.expirationHandler = nil
             processing.progress.cancellationHandler = nil
+            if expired {
+                processing.updateTitle(SessionStatus.outOfTime.title, subtitle: String(localized: "Session ended"))
+            }
             if success { processing.progress.completedUnitCount = processing.progress.totalUnitCount }
             processing.setTaskCompleted(success: success)
             self.processing = nil

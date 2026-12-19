@@ -7,7 +7,9 @@ umask 077
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 sources=(
+    Sources/Shared/PilotRequestLifecycle.swift Tests/Pilot/RequestLifecycleTests.swift
     Sources/Shared/{ActionReview,ScreenMap,PilotTarget,PilotRules,TapTicket,PilotWire}.swift
+    Sources/Journal.swift Sources/Pilot/PilotStop.swift Sources/Shared/SessionStatus.swift Sources/Progress/PilotLiveProgress.swift
     Sources/Pilot/PilotProgress.swift Sources/Transport/{GadgetControl,PilotControl}.swift
     Tests/Pilot/{Assertions,ScreenTests,PilotTests}.swift
 )

@@ -2,16 +2,11 @@ import ActivityKit
 import AppIntents
 import Foundation
 
-/// Only a time window, a closed set of phases and a count can reach WidgetKit.
+/// Only a time window and a closed set of phases can reach WidgetKit.
 struct SessionActivity: ActivityAttributes, Sendable {
-    enum Phase: Int, Codable, Sendable {
-        case connecting, waiting, opening, reading, sending, thinking, checking, ended
-    }
-
     struct ContentState: Codable, Hashable, Sendable {
-        let phase: Phase
-        let checks: Int
-        var backgroundLimit: Date?
+        let phase: SessionStatus
+        let deadline: Date
     }
 
     let window: ClosedRange<Date>

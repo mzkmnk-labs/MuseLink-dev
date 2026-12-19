@@ -92,6 +92,21 @@ enum Mark: String, Codable, CaseIterable {
     case pilotTypedMatch = "U74"
     case pilotTypedOther = "U75"
     case pilotTypedUnknown = "U76"
+
+    var interruptsWait: Bool {
+        switch self {
+        case .backgroundEnded, .pilotConnection, .pilotLost, .disconnected, .socketOffline, .networkError, .socketTimeout:
+            true
+        default: false
+        }
+    }
+
+    var outOfTime: Bool {
+        switch self {
+        case .pilotTimeout, .pilotTooLittleTime, .backgroundEnded, .pilotReturnTimeout: true
+        default: false
+        }
+    }
 }
 
 struct Entry: Codable, Equatable {
@@ -111,6 +126,7 @@ struct Entry: Codable, Equatable {
     private let store: UserDefaults
     private static let key = "muse-link.diagnostics.v1"
     private static let pending = "muse-link.pending-pilot.v1"
+    private static let interruption = "muse-link.interruption-notice.v1"
     private(set) var entries: [Entry]
     var changed: (() -> Void)?
 
@@ -120,13 +136,24 @@ struct Entry: Codable, Equatable {
         let previous = try? JSONDecoder().decode([Entry].self, from: data)
         entries = Array((previous ?? []).prefix(512))
         if store.bool(forKey: Self.pending) {
-            pilotEnded()
+            pilotEnded(interruptedWait: true)
             add(Entry(.pilotInterrupted))
         }
     }
 
-    func pilotStarted() { store.set(true, forKey: Self.pending) }
-    func pilotEnded() { store.removeObject(forKey: Self.pending) }
+    /// A normal launch (including a stale Stop intent) must not consume
+    /// the notice. Only the next owner-initiated session does so.
+    func pilotStarted() -> Bool {
+        let interrupted = store.bool(forKey: Self.interruption)
+        store.removeObject(forKey: Self.interruption)
+        store.set(true, forKey: Self.pending)
+        return interrupted
+    }
+
+    func pilotEnded(interruptedWait: Bool = false) {
+        if interruptedWait { store.set(true, forKey: Self.interruption) }
+        store.removeObject(forKey: Self.pending)
+    }
 
     func add(_ entry: Entry, notify: Bool = true) {
         entries.insert(entry, at: 0)
@@ -140,6 +167,7 @@ struct Entry: Codable, Equatable {
     func clear() {
         entries = []
         store.removeObject(forKey: Self.key)
+        store.removeObject(forKey: Self.interruption)
         changed?()
     }
 

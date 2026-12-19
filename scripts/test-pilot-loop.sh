@@ -25,9 +25,9 @@ fi
 cp Sources/Progress/PilotLiveProgress.swift "$out/Host/"
 cp Runner/ScreenReview.swift "$out/"
 cp Tests/PilotLab/{Board,Chat,Host,PilotTarget,Writer}.swift Tests/PilotLab/project.yml Runner/MusePilot.swift "$out/"
-cp Sources/Journal.swift Sources/Pilot/{PilotSession,PilotView,PilotWork,PilotProgress}.swift \
+cp Sources/Journal.swift Sources/Pilot/{PilotSession,PilotView,PilotStop,PilotWork,PilotProgress}.swift \
     Sources/Transport/{MuseNoise,MuseFraming,MuseChannel,LinkFailure,PilotControl,GadgetControl}.swift "$out/Host/"
-cp Sources/Shared/{ScreenMap,ActionReview,TapTicket,PilotOCR,PilotRules,PilotFrame,PilotWire}.swift "$out/Shared/"
+cp Sources/Shared/{SessionStatus,PilotRequestLifecycle,ScreenMap,ActionReview,TapTicket,PilotOCR,PilotRules,PilotFrame,PilotWire}.swift "$out/Shared/"
 xcrun --sdk macosx swiftc -swift-version 6 -warnings-as-errors Tests/PilotLab/ReadSample.swift -o "$out/reader"
 (
     cd "$out"

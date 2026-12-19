@@ -15,14 +15,12 @@ struct PilotView: View {
             Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
             if !pilot.hidden {
                 VStack(spacing: 24) {
-                    HStack {
-                        Label(pilot.remote ? "Muse" : String(localized: "On device"), systemImage: pilot.remote ? "sparkles" : "text.viewfinder")
-                        Spacer()
-                        Text(pilot.target?.title ?? String(localized: "Multiple apps"))
-                    }
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                     ScrollView {
                         VStack(spacing: 20) {
+                            if pilot.previousInterrupted {
+                                Text("The previous session was interrupted. It won’t resume. Check the result before trying again.")
+                                    .font(.body).lineSpacing(4)
+                            }
                             if live { standby }
                             else { result }
                         }
@@ -62,9 +60,23 @@ struct PilotView: View {
     @ViewBuilder private var standby: some View {
         Image(systemName: pilot.phase == .waiting ? "bubble.left.and.bubble.right" : "iphone")
             .font(.system(size: 44, weight: .medium)).foregroundStyle(.tint)
-        Text(pilot.phase == .waiting && pilot.returned ? String(localized: "Waiting for Muse to request the screen") : pilot.status)
-            .font(.title2.bold())
-            .accessibilityIdentifier(pilot.marker)
+        let window = pilot.progress.window
+        TimelineView(.explicit([window.lowerBound, window.upperBound])) { _ in
+            let status = pilot.progress.status(at: .now)
+            VStack(spacing: 8) {
+                Text(status.title)
+                    .font(.title2.bold())
+                    .accessibilityIdentifier(pilot.marker)
+                if status.active {
+                    HStack {
+                        Text("Up to")
+                        Text(timerInterval: window, showsHours: false)
+                            .monospacedDigit().frame(width: 60)
+                    }
+                    .font(.headline)
+                }
+            }
+        }
         if pilot.roaming {
             ProgressView()
             Text(String(localized: "When Muse opens, tell it what you want to do."))
@@ -112,7 +124,8 @@ struct PilotView: View {
         let code = pilot.result ?? .pilotStopped
         Image(systemName: completed ? "checkmark.circle.fill" : "stop.circle.fill")
             .font(.system(size: 52)).foregroundStyle(completed ? Color.green : Color.orange)
-        Text(completed || code == .pilotEnd ? String(localized: "Session ended") : String(localized: "Session stopped")).font(.title2.bold())
+        let title = completed || code == .pilotEnd ? String(localized: "Session ended") : String(localized: "Session stopped")
+        Text(code.outOfTime ? SessionStatus.outOfTime.title : title).font(.title2.bold())
         Text(explanation(code)).font(.body).lineSpacing(4)
         VStack(spacing: 8) {
             Text(String(localized: "Screens checked after an action · \(pilot.count)"))
