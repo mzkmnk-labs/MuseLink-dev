@@ -39,7 +39,7 @@ struct HomeView: View {
             .padding(.horizontal, 20).padding(.bottom, 20)
         }
         .background(Color(.systemGroupedBackground))
-        .navigationTitle("MuseMouse")
+        .navigationTitle("MuseMouse Settings")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showSetup) { SetupGuide() }
     }
@@ -74,15 +74,15 @@ struct HomeView: View {
         }
         VStack(alignment: .leading, spacing: 12) {
             Label("Try it offline", systemImage: "iphone").font(.headline)
-            Text("Open MusePilot-Runner and choose On this device. You can test a screen action without pairing or sending images to Muse.")
+            Text("Open MuseMouse and choose On this device. You can test a screen action without pairing or sending images to Muse.")
                 .font(.subheadline).foregroundStyle(.secondary).lineSpacing(3)
         }.panel()
     }
 
     @ViewBuilder private var ready: some View {
         hero("Paired with Muse", model.automatic
-             ? "Start by opening MusePilot-Runner on this iPhone. MuseMouse will take you to Muse."
-             : "Open MusePilot-Runner to choose an app and start a session.")
+             ? "Open MuseMouse to start a session. MuseMouse Settings will briefly appear, then Muse will open."
+             : "Open MuseMouse to choose an app and start a session.")
         VStack(alignment: .leading, spacing: 18) {
             if model.automatic {
                 GuideStep(icon: "bubble.left", title: "Ask in Muse",

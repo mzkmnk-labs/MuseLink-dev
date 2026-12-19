@@ -32,7 +32,7 @@ targets:
       base:
         INFOPLIST_FILE: Sources/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: $(MUSELINK_BUNDLE_ID)
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_APPICON_NAME: SettingsIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
 
   # A standalone UI test with no target application. The plug-in reads the
@@ -53,6 +53,7 @@ targets:
         INFOPLIST_FILE: Runner/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: $(MUSELINK_BUNDLE_ID).pilot
         TEST_HOST: ""
+        XCTRUNNER_PATH: $(DERIVED_FILE_DIR)/MuseMouseRunner.app
 
 schemes:
   MuseMouse:
@@ -67,6 +68,10 @@ schemes:
     build:
       targets:
         MusePilot: [test]
+      preActions:
+        - name: Prepare MuseMouse launch icon
+          settingsTarget: MusePilot
+          script: bash "$SRCROOT/scripts/runner-icon.sh"
     test:
       targets: [MusePilot]
       preferredScreenCaptureFormat: screenshots

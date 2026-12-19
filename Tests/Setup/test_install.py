@@ -49,6 +49,7 @@ class Installer(unittest.TestCase):
         self.widget_profile_id = None
         self.widget_signature_valid = True
         self.installs = []
+        self.installed = {}
         self.output = io.StringIO()
         stack = ExitStack()
         self.addCleanup(stack.close)
@@ -93,12 +94,17 @@ class Installer(unittest.TestCase):
         if args == ["list", "devices"]:
             result = {"devices": self.devices}
         elif args[:3] == ["device", "info", "apps"]:
-            result = {"apps": []}
+            bundle = args[args.index("--bundle-id") + 1]
+            result = {"apps": [{"bundleIdentifier": bundle, "url": self.installed[bundle]}]
+                      if bundle in self.installed else []}
         else:
             self.assertEqual(args[:5], ["device", "install", "app", "--device", PHONE])
             self.installs.append(Path(args[5]).name)
             bundle = plistlib.loads((Path(args[5]) / "Info.plist").read_bytes())["CFBundleIdentifier"]
-            result = {"installedApplications": [{"bundleID": bundle}]}
+            updating = bundle in self.installed
+            self.installed[bundle] = "file:///updated/" + self.installs[-1]
+            # An update with no receipt must be confirmed by a changed location.
+            result = {} if updating else {"installedApplications": [{"bundleID": bundle}]}
         return json.dumps({"result": result}).encode()
 
     def test_valid_pair_and_no_launch(self):
@@ -115,6 +121,19 @@ class Installer(unittest.TestCase):
             self.assertNotIn("-allowProvisioningUpdates", cmd)
         for value in (PHONE, UDID, TEAM):
             self.assertNotIn(value, self.output.getvalue())
+
+    def test_update_keeps_both_ids_and_explains_the_new_names(self):
+        self.installed = {BUNDLE: "file:///old/MuseMouse.app",
+                          BUNDLE + ".pilot.xctrunner": "file:///old/MusePilot-Runner.app"}
+        setup.main(ARGS)
+        self.assertEqual(self.installed, {BUNDLE: "file:///updated/MuseMouse.app",
+                                         BUNDLE + ".pilot.xctrunner": "file:///updated/MusePilot-Runner.app"})
+        self.assertEqual(self.installs, ["MuseMouse.app", "MusePilot-Runner.app"])
+        output = self.output.getvalue()
+        self.assertIn("I14 Installed MuseMouse Settings from MuseMouse.app", output)
+        self.assertIn("I14 Installed MuseMouse (Runner) from MusePilot-Runner.app", output)
+        self.assertIn("Open MuseMouse Settings for pairing", output)
+        self.assertIn("Open MuseMouse to start", output)
 
     def test_without_activity_installs_same_two_apps_with_only_two_profiles(self):
         self.widget_bundle = None

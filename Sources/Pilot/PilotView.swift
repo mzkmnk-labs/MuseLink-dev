@@ -138,8 +138,8 @@ struct PilotView: View {
         case .pilotStopped: return String(localized: "This session no longer accepts commands.")
         case .pilotUnsafe: return String(localized: "Keep the phone upright and the screen still. Check for permission prompts or password fields.")
         case .pilotStale: return String(localized: "The screen changed before the next action, so it was canceled.")
-        case .pilotVersion: return String(localized: "Update MusePilot-Runner from your Mac and open it again.")
-        case .pilotReturnTimeout: return String(localized: "Return to MuseMouse immediately after sending your request in Muse.")
+        case .pilotVersion: return String(localized: "Update both apps from your Mac, then open MuseMouse again.")
+        case .pilotReturnTimeout: return String(localized: "Return to MuseMouse Settings immediately after sending your request in Muse.")
         case .pilotWrongSource: return String(localized: "Muse wasn’t confirmed in front. No screen was shared. Stay in Muse after sending your next request.")
         case .pilotTooLittleTime: return String(localized: "Too little time was left to verify the next action. Try a shorter request.")
         case .pilotFocusLost: return String(localized: "The app left the foreground. The next action was canceled.")
@@ -150,16 +150,16 @@ struct PilotView: View {
         case .pilotUnknown: return String(localized: "The last action could not be verified. Check the app before trying again.")
         case .backgroundEnded where pilot.remote && !pilot.hasFrame:
             if pilot.canStartFromMuse {
-                return String(localized: "iOS ended the wait before a screen was shared. Prepare your request, reopen the Runner, then send it and stay in Muse.")
+                return String(localized: "iOS ended the wait before a screen was shared. Prepare your request, reopen MuseMouse, then send it and stay in Muse.")
             }
             return String(localized: "iOS ended the wait before a screen was shared. Next time, come back here as soon as you send your request.")
         case .backgroundEnded where pilot.remote && pilot.sentFrames > 0 && pilot.count == 0:
-            return String(localized: "iOS ended the session after sharing the first screen and before any action. Prepare your request before reopening the Runner, then send it in Muse right away.")
+            return String(localized: "iOS ended the session after sharing the first screen and before any action. Prepare your request before reopening MuseMouse, then send it in Muse right away.")
         case .backgroundEnded: return String(localized: "iOS ended background processing. Try a shorter request.")
         case .pilotTimeout, .pilotSlow: return String(localized: "The session timed out.")
         case .pilotConnection: return String(localized: "Muse disconnected. Check the connection and the session log.")
         case .unreachable, .wakeUnavailable, .handshakeFailed, .handshakeClosed, .socketTimeout:
-            return String(localized: "Open Muse and make sure chat works, then open MusePilot-Runner again.")
+            return String(localized: "Open Muse and make sure chat works, then open MuseMouse again.")
         case .rateLimited, .wakeLimited:
             return String(localized: "Muse is limiting connections. Try again later.")
         case .socketOffline, .networkError:
@@ -167,9 +167,9 @@ struct PilotView: View {
         case .invalidHandshake, .tlsFailure, .upgradeRejected:
             return String(localized: "A secure connection to Muse couldn’t be established. No screen was shared. Check the session log.")
         case .denied: return String(localized: "Check gadget permissions and pairing in Muse.")
-        case .noPairing, .unpaired, .tokenExpired: return String(localized: "Check the Muse gadget pairing in MuseMouse.")
-        case .pilotLost: return String(localized: "The Runner disconnected. Open MusePilot-Runner and try again.")
-        default: return String(localized: "See the session log in MuseMouse for details.")
+        case .noPairing, .unpaired, .tokenExpired: return String(localized: "Check the Muse gadget pairing in MuseMouse Settings.")
+        case .pilotLost: return String(localized: "The session disconnected. Open MuseMouse and try again.")
+        default: return String(localized: "See the session log in MuseMouse Settings for details.")
         }
     }
 }

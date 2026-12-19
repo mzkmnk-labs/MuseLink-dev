@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = "Resources/Assets.xcassets/"
 IMAGES = {
     ASSETS + "AppIcon.appiconset/AppIcon.png": 1024,
+    ASSETS + "SettingsIcon.appiconset/SettingsIcon.png": 1024,
     ASSETS + "LinkMark.imageset/LinkMark.png": 256,
 }
 SUFFIXES = {".md", ".swift", ".py", ".sh", ".yml", ".plist", ".strings", ".xcprivacy"}

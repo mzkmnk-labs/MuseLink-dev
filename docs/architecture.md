@@ -7,8 +7,8 @@
 | Component | Responsibility | Source |
 | --- | --- | --- |
 | Registration utility on macOS | Advertise a temporary Bluetooth peripheral, wait for the owner's approval and export a private pairing file | [scripts/pairing](../scripts/pairing) |
-| MuseMouse on iPhone | Import pairing, enforce launch consent, register tools, manage time and produce local diagnostics | [App](../Sources/App), [Transport](../Sources/Transport), [Pilot](../Sources/Pilot) |
-| MusePilot-Runner on iPhone | Check foreground ownership, capture and mask the UI, review input and execute individual XCTest gestures | [Runner](../Runner), [Shared](../Sources/Shared) |
+| MuseMouse Settings (host) on iPhone | Import pairing, enforce launch consent, register tools, manage time and produce local diagnostics | [App](../Sources/App), [Transport](../Sources/Transport), [Pilot](../Sources/Pilot) |
+| MuseMouse (MusePilot-Runner) on iPhone | Check foreground ownership, capture and mask the UI, review input and execute individual XCTest gestures | [Runner](../Runner), [Shared](../Sources/Shared) |
 | MuseProgress | Display generic session progress and pass an activity-specific stop request to the app | [Live](../Live), [Models](../Models) |
 | Muse | Interpret the owner's request and select tools | External service and iPhone app |
 
@@ -16,11 +16,11 @@ The registration and link protocols follow the [Muse Gadget SDK](https://github.
 
 ## One session
 
-1. The owner opens the Runner. It checks the host ID against its own bundle and test plug-in, then launches MuseMouse with a one-time public key offer valid for 90 seconds.
-2. MuseMouse checks the offer, the saved pairing and the owner's automatic start preference. In manual mode the owner chooses a target and starts either a local example or a Muse session. Opening MuseMouse by itself cannot grant input.
+1. The owner opens the Runner. It checks the host ID against its own bundle and test plug-in, then launches MuseMouse Settings with a one-time public key offer valid for 90 seconds.
+2. MuseMouse Settings checks the offer, the saved pairing and the owner's automatic start preference. In manual mode the owner chooses a target and starts either a local example or a Muse session. Opening MuseMouse Settings or importing a file cannot grant input.
 3. The Runner reads a temporary response from the host UI. The two processes use a local, authenticated, ordered connection. The host alone holds the Muse pairing. The Runner has no service credentials.
-4. The app connects to the Muse gateway and registers the tools for this session. In automatic mode it asks the Runner to show Muse. When a wake request is unavailable, the handoff can occur during initial recovery. The Runner waits for an explicit target before sharing any screen. Muse and MuseMouse cannot be targets.
-5. Each accepted input is tied to one current frame. The Runner checks foreground state, screen stability and the proposed contact. MuseMouse rechecks cancellation and the remaining time before committing that input. The Runner reports the return from XCTest separately from the result of reading the next screen.
+4. The app connects to the Muse gateway and registers the tools for this session. In automatic mode it asks the Runner to show Muse. When a wake request is unavailable, the handoff can occur during initial recovery. The Runner waits for an explicit target before sharing any screen. Muse, the host and the Runner cannot be targets.
+5. Each accepted input is tied to one current frame. The Runner checks foreground state, screen stability and the proposed contact. The host rechecks cancellation and the remaining time before committing that input. The Runner reports the return from XCTest separately from the result of reading the next screen.
 6. Completion, expiry, user stop or loss of the expected app closes the session. An input interrupted after commitment has an unknown outcome. The user should inspect the target app before trying again. There is no replay or background restart.
 
 ## Tool contract
@@ -53,9 +53,9 @@ A horizontal swipe defaults to 46% of the image width. For travel of at least 40
 
 The monotonic session clock starts before connecting. It allows **up to 180 seconds**, including the time spent writing a request. Frames expire after 40 seconds, with an earlier host cutoff for input. A single Runner exchange has up to 22 seconds and an entire path up to 36 seconds. Each precommit needs over 3.5 seconds left for a result.
 
-Each image includes two estimates at the time of the response. `remaining_seconds` covers the session and the current iOS allowance. `input_window_seconds` also accounts for the host's frame age limit and the 3.5-second reserve. Both are rounded down. Delivery, decision and local validation take time, so neither guarantees that a gesture can complete. Prefer one `phone.path` for clearly named navigation in one app. Stop when the window is zero. If a time check rejects a new input with `U51`, MuseMouse revokes the Runner and attempts to report the reason before disconnecting. Earlier actions may have run. Do not replay them.
+Each image includes two estimates at the time of the response. `remaining_seconds` covers the session and the current iOS allowance. `input_window_seconds` also accounts for the host's frame age limit and the 3.5-second reserve. Both are rounded down. Delivery, decision and local validation take time, so neither guarantees that a gesture can complete. Prefer one `phone.path` for clearly named navigation in one app. Stop when the window is zero. If a time check rejects a new input with `U51`, the host revokes the Runner and attempts to report the reason before disconnecting. Earlier actions may have run. Do not replay them.
 
-iOS can grant continued processing or provide only a short background allowance. In the latter case MuseMouse budgets at most 26 seconds of background time, also respecting the current system estimate. It never requests location or plays silent audio to stay alive. Socket pings check liveness during a session. Only initial connection recovery has bounded retries. The Runner never restarts automatically.
+iOS can grant continued processing or provide only a short background allowance. In the latter case the host budgets at most 26 seconds of background time, also respecting the current system estimate. It never requests location or plays silent audio to stay alive. Socket pings check liveness during a session. Only initial connection recovery has bounded retries. The Runner never restarts automatically.
 
 The custom Live Activity can be disabled by iOS or omitted during signing. Its countdown uses the shorter background estimate when available. It yields to the system's cancellable progress display when iOS grants continued processing. Stop applies only to its own session. Expiry, suspension or force-quit can delay display cleanup. Go Home to leave the target app and stop.
 
