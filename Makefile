@@ -8,7 +8,7 @@ help:
 	@echo 'make icon          Render the cursor and export reusable 3D files (optional)'
 	@echo 'make check         Audit repository contents and scripts'
 	@echo 'make test          Run offline Swift and setup tests on macOS'
-	@echo 'make build         Build MuseLink and MusePilot for the Simulator'
+	@echo 'make build         Build MuseMouse and MusePilot for the Simulator'
 	@echo 'make device-build  Compile both iPhone products without signing'
 	@echo 'make verify        Check, test and build for both SDKs'
 	@echo 'make run           Install and open on MUSELINK_TEST_SIMULATOR'

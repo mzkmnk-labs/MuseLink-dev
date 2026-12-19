@@ -1,4 +1,4 @@
-# MuseLink cursor
+# MuseMouse cursor
 
 [日本語](README.ja.md) · [Contributing](../CONTRIBUTING.md)
 

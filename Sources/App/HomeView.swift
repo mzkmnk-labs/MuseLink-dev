@@ -39,7 +39,7 @@ struct HomeView: View {
             .padding(.horizontal, 20).padding(.bottom, 20)
         }
         .background(Color(.systemGroupedBackground))
-        .navigationTitle("MuseLink")
+        .navigationTitle("MuseMouse")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showSetup) { SetupGuide() }
     }
@@ -81,7 +81,7 @@ struct HomeView: View {
 
     @ViewBuilder private var ready: some View {
         hero("Paired with Muse", model.automatic
-             ? "Start by opening MusePilot-Runner on this iPhone. MuseLink will take you to Muse."
+             ? "Start by opening MusePilot-Runner on this iPhone. MuseMouse will take you to Muse."
              : "Open MusePilot-Runner to choose an app and start a session.")
         VStack(alignment: .leading, spacing: 18) {
             if model.automatic {
@@ -106,7 +106,7 @@ private struct SetupGuide: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     GuideStep(icon: "macbook", title: "Run the pairing tool",
-                              detail: "On your Mac, run scripts/muse-pair.sh from the MuseLink folder. Paste your own SDK token into the hidden prompt.")
+                              detail: "On your Mac, run scripts/muse-pair.sh from the repository root. Paste your own SDK token into the hidden prompt.")
                     GuideStep(icon: "antenna.radiowaves.left.and.right", title: "Add the device in Muse",
                               detail: "Select MG-mac, then press Return on the Mac when it asks you to confirm. Approve only your own request.")
                     GuideStep(icon: "square.and.arrow.down", title: "Transfer the file",

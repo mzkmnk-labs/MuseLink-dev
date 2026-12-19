@@ -45,11 +45,11 @@ import Foundation
         let restored = Journal(store: defaults)
         precondition(restored.latestSession.map(\.code) == [.pilotEnd, .pilotChanged, .pilotRemote, .pilotLaunch])
         let report = restored.report(build: "1", system: "27.0.1")
-        precondition(report.hasPrefix("MuseLink / build 1 / iOS 27.0.1\n"))
+        precondition(report.hasPrefix("MuseMouse / build 1 / iOS 27.0.1\n"))
         precondition(report.hasSuffix("U13 145ms"))
         precondition(!report.contains("M04") && !report.contains("U00"))
         let scrubbed = restored.report(build: "private", system: "27\n")
-        precondition(scrubbed.hasPrefix("MuseLink / build ? / iOS ?\n"))
+        precondition(scrubbed.hasPrefix("MuseMouse / build ? / iOS ?\n"))
         precondition(!scrubbed.contains("private"))
         let sample = try JSONEncoder().encode(Entry(.pilotType, ms: 1))
         let values = try JSONSerialization.jsonObject(with: sample) as! [String: Any]

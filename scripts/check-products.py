@@ -14,10 +14,12 @@ def info(folder):
 
 
 def check(root, activity=True):
-    host = root / "MuseLink.app"
+    host = root / "MuseMouse.app"
     runner = root / "MusePilot-Runner.app"
     plugin = runner / "PlugIns" / "MusePilot.xctest"
     host_info = info(host)
+    require(host_info["CFBundleDisplayName"] == host_info["CFBundleName"] == "MuseMouse",
+            "Unexpected app name")
     base = host_info["CFBundleIdentifier"]
     require(base == "dev.muselink.ios", "Unexpected unsigned app ID")
     require(info(runner)["CFBundleIdentifier"] == base + ".pilot.xctrunner", "Runner ID mismatch")

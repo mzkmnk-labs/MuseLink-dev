@@ -3,7 +3,7 @@ include:
   - project-core.yml
 
 targets:
-  MuseLink:
+  MuseMouse:
     sources:
       - path: Models
     dependencies:

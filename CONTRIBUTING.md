@@ -1,6 +1,8 @@
-# Contributing to MuseLink
+# Contributing to MuseMouse
 
 Begin with [the architecture](docs/architecture.md) and [AGENTS.md](AGENTS.md). Keep changes small enough to test on a dedicated Simulator or local peer. For a behavior change include an example, the failure it addresses and the verification results. For suspected security issues use [private reporting](SECURITY.md).
+
+MuseMouse keeps the original MuseLink bundle IDs, build settings, Runner keys and pairing file location for compatibility. The dedicated Simulator name prefix remains `MuseLink`.
 
 ## Toolchain
 

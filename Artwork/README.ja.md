@@ -1,4 +1,4 @@
-# MuseLinkのカーソル
+# MuseMouseのカーソル
 
 [English](README.md) · [開発に参加する](../CONTRIBUTING.md)
 

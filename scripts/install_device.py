@@ -1,4 +1,4 @@
-"""Sign and install MuseLink and MusePilot-Runner on the specified iPhone. Never launch them."""
+"""Sign and install MuseMouse and MusePilot-Runner on the specified iPhone. Never launch them."""
 
 import argparse
 from datetime import datetime, timezone
@@ -58,11 +58,11 @@ def build(output, team, bundle, activity=True):
         run(["xcodegen", "generate", "--spec", spec], 60)
     except TOOL_ERRORS as e:
         raise SetupError(f"I07 Check XcodeGen and {spec}.") from e
-    options = ["xcodebuild", "-project", "MuseLink.xcodeproj", "-configuration", "Release",
+    options = ["xcodebuild", "-project", "MuseMouse.xcodeproj", "-configuration", "Release",
                "-destination", "generic/platform=iOS", "-derivedDataPath", str(output),
                "CODE_SIGN_STYLE=Automatic", "CODE_SIGN_IDENTITY=Apple Development",
                f"DEVELOPMENT_TEAM={team}", f"MUSELINK_BUNDLE_ID={bundle}"]
-    for scheme, action in [("MuseLink", "build"), ("MusePilot", "build-for-testing")]:
+    for scheme, action in [("MuseMouse", "build"), ("MusePilot", "build-for-testing")]:
         print(f"I03 Building {scheme} with local development signing.", flush=True)
         try:
             run(options + ["-scheme", scheme, action], 600)
@@ -71,11 +71,11 @@ def build(output, team, bundle, activity=True):
             if any(term in details for term in
                    [b"provisioning profile", b"requires a development team", b"no profiles for",
                     b"signing certificate", b"code signing is required"]):
-                targets = "MuseLink and MuseProgress" if activity and scheme == "MuseLink" else scheme
+                targets = "MuseMouse and MuseProgress" if activity and scheme == "MuseMouse" else scheme
                 raise SetupError(f"I04 Check the development profiles and team for {targets} in Xcode.") from e
             raise SetupError(f"I05 {scheme} build failed. Inspect the build locally in Xcode.") from e
     products = output / "Build/Products/Release-iphoneos"
-    return products / "MuseLink.app", products / "MusePilot-Runner.app"
+    return products / "MuseMouse.app", products / "MusePilot-Runner.app"
 
 
 def verify(app, team, udid, bundle):
@@ -115,7 +115,7 @@ def verify_pair(app, runner, team, udid, bundle, activity=True):
         info = plistlib.loads((plugin / "Info.plist").read_bytes())
         if (info["MuseLinkHostIdentifier"] != bundle or info["CFBundleIdentifier"] != bundle + ".pilot"
                 or not (plugin / "MusePilot").is_file()):
-            raise SetupError("I06 This Runner does not match the MuseLink app.")
+            raise SetupError("I06 This Runner does not match the MuseMouse app.")
     except TOOL_ERRORS as e:
         raise SetupError("I06 Could not verify all signed products. Check signing in Xcode.") from e
 
@@ -175,7 +175,7 @@ def main(argv=None):
                 raise SetupError("I11 Selected iPhone changed. Stopping installation.")
             install(identifier, product, bundle)
             print(f"I14 Installed {product.name}.", flush=True)
-    print("Open MuseLink on your iPhone. Neither app has been launched.")
+    print("Open MuseMouse on your iPhone. Neither app has been launched.")
 
 
 if __name__ == "__main__":
