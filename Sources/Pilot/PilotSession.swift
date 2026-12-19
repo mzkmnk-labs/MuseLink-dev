@@ -668,6 +668,15 @@ import UIKit
         if case .open = packet {
             defer { activatingTarget = false }
             var readBy = end
+            let available = work.timeLeft(before: deadline)
+            let budgetEnd = min(deadline, .now + .seconds(available)) - .seconds(2)
+            func receive(until limit: ContinuousClock.Instant) async throws -> PilotPacket {
+                do { return try await wire.next(until: min(limit, budgetEnd)) }
+                catch TapFault.timeout where budgetEnd <= limit && .now >= budgetEnd {
+                    // Do not report an exhausted iOS allowance as a wire stall.
+                    throw LinkFailure.stopped(.pilotTooLittleTime)
+                }
+            }
             // The wire and launch preflight must finish on time. Only a
             // confirmed activation can span requests, without marking a
             // gesture committed. Bound the first capture independently.
@@ -675,11 +684,9 @@ import UIKit
                 guard roaming, pendingAction != nil else { throw LinkFailure.stopped(.pilotLost) }
                 activatingTarget = true
                 log(.pilotActivating)
-                let available = work.timeLeft(before: deadline)
                 guard available > 2 else { throw LinkFailure.stopped(.pilotTooLittleTime) }
-                let returnedBy = min(deadline, .now + .seconds(available)) - .seconds(2)
-                next = try await wire.next(until: returnedBy)
-                readBy = min(returnedBy, .now + .seconds(PilotBudget.exchangeSeconds))
+                next = try await receive(until: budgetEnd)
+                readBy = .now + .seconds(PilotBudget.exchangeSeconds)
             }
             guard next == .appReady else {
                 if next == .appUnavailable || next == .leftApp || next == .expired { return next }
@@ -688,7 +695,7 @@ import UIKit
             activationPending = false
             log(.pilotAppReady)
             showProgress(.reading)
-            next = try await wire.next(until: readBy)
+            next = try await receive(until: readBy)
         }
         if case .perform = packet, next == .prepared {
             guard active, behindTarget, .now < end else { throw LinkFailure.stopped(.pilotLeft) }
