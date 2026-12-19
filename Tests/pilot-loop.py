@@ -119,7 +119,7 @@ def check_elements(payload, *, reset):
 
 def button(payload, label):
     matches = [item for item in payload["elements"] if item["role"] == "button" and item["label"] == label]
-    assert len(matches) == 1, f"Expected one numbered {label} button"
+    assert len(matches) == 1, "Expected one matching numbered button"
     return matches[0]
 
 
@@ -212,7 +212,7 @@ def multi_app(call, reader, mode, wait_for_chat=None):
 
     def locate(rows, title):
         found = [row for row in rows if row["value"] == title]
-        assert len(found) == 1, f"Did not find unique synthetic control {title}"
+        assert len(found) == 1, "Did not find a unique synthetic control"
         return found[0]
 
     guide = call("guide", "device.guide", {})["payload"]["guide"]
@@ -447,7 +447,7 @@ def choose_from_pixels(call, reader, mode):
         if step == 3:
             assert any(row["value"] == "DONE" for row in rows)
             assert call("stop", "phone.finish", {"frame": payload["frame"]})["payload"]["session_ended"]
-            print(f"Verified DONE from JPEG. {len(frames)} distinct frames, three real inputs and phone.finish.", flush=True)
+            print(f"Verified completion from JPEG. {len(frames)} distinct frames, three real inputs and phone.finish.", flush=True)
             return
         numbers = [row for row in rows if re.fullmatch("[0-9]{3}", row["value"])]
         assert len(numbers) == 4, f"Expected four visible numbers. Read {len(numbers)}."
@@ -455,7 +455,7 @@ def choose_from_pixels(call, reader, mode):
         point = (best["x"] > .5, best["y"] > .5)
         assert point != previous
         previous = point
-        print(f"Frame {len(frames)} · independent OCR selected minimum {best['value']}", flush=True)
+        print(f"Frame {len(frames)} · independent OCR selected the minimum", flush=True)
         if mode == "--stale" and len(frames) == 1:
             # Simulator-only interference between observation and the decision.
             subprocess.run(["axe", "tap", "--udid", DEVICE, "--id", "lab-shuffle", "--wait-timeout", "6"],
@@ -475,7 +475,7 @@ def tabs(call, reader, delays=(10.5, 6.5), *, late=False, roaming=False, batch=F
                                   ("TIMER", None, None)]:
         received = time.monotonic()
         payload, rows = pixels(reply, reader, frames)
-        assert any(row["value"] == title for row in rows), f"Expected {title} in the new JPEG"
+        assert any(row["value"] == title for row in rows), "Expected tab marker missing from the new JPEG"
         assert "remaining_inputs" not in payload
         assert payload.get("input_performed") is (True if len(frames) > 1 else None)
         # The decision above depends on pixels alone. OCR is an optional
@@ -483,7 +483,7 @@ def tabs(call, reader, delays=(10.5, 6.5), *, late=False, roaming=False, batch=F
         hints = payload["texts"]
         assert len(hints) <= 32
         assert all(22 <= word["x"] <= 978 and 80 <= word["y"] <= 963 for word in hints)
-        print(f"Frame {len(frames)} · confirmed {title} from pixels, {len(hints)} hints", flush=True)
+        print(f"Frame {len(frames)} · confirmed tab from pixels, {len(hints)} hints", flush=True)
         if not label:
             assert call("stop", "phone.finish", {"frame": payload["frame"], "outcome": "complete"})["payload"]["session_ended"]
             return
@@ -526,8 +526,8 @@ def browse(call, reader, mode):
         assert payload.get("screen_changed") is (True if index else None)
         assert not any(row["value"] == (goal if title == first else first) for row in rows)
         matches = [row for row in rows if row["value"] == title]
-        assert len(matches) == 1, f"Expected {title} in synthetic frame: {rows}"
-        print(f"Frame {index+1} · visible {title}, choosing {motion or 'tap'}", flush=True)
+        assert len(matches) == 1, "Expected one matching marker in the synthetic frame"
+        print(f"Frame {index+1} · verified card, choosing {motion or 'tap'}", flush=True)
         if motion:
             params = {"frame": payload["frame"], "direction": motion}
             if index == 0:
@@ -543,7 +543,7 @@ def browse(call, reader, mode):
     assert "remaining_inputs" not in payload and payload.get("screen_changed")
     assert {"OPENED", goal}.issubset({row["value"] for row in rows}), "Wrong card"
     assert call("end", "phone.finish", {"frame": payload["frame"], "outcome": "complete"})["ok"]
-    print(f"Verified {goal} and OPENED from pixels.", flush=True)
+    print("Verified the destination and opened card from pixels.", flush=True)
 
 
 def decide(call, reader, mode):
@@ -562,7 +562,7 @@ def decide(call, reader, mode):
         payload, rows = pixels(call("row", "phone.swipe", params), reader, frames)
         titles = {row["value"] for row in rows}
         assert payload["screen_changed"] and "INFO" in titles and "ACTIVATED" not in titles
-        print("Verified the synthetic INFO row action was revealed without tapping it.", flush=True)
+        print("Verified the synthetic row action was revealed without tapping it.", flush=True)
     else:
         for label in ("STAY", "OPEN"):
             options = [row for row in rows if row["value"] == label]
@@ -648,6 +648,7 @@ def verify_journal(container, started, mode):
                 assert set(entries[0]) == {"at", "code"}
                 entries = entries[1:]
             recent = [item["code"] for item in entries]
+            assert all(re.fullmatch(r"[UM][0-9]{2}", code) for code in recent)
             if "U03" in recent and not pending:
                 print("Session:", " ".join(recent), flush=True)
                 assert recent.count("U99") == recent.count("U10")
@@ -917,8 +918,8 @@ def exercise(mode, *, install=True, warm=False, method="coordinates"):
                         reader.terminate()
         verify_journal(container, started, mode)
         if mode == "--danger":
-            assert indicator.read_text() == "ready", "Synthetic Delete was activated"
-            print(f"Verified owner review by {method}. Delete was untouched.", flush=True)
+            assert indicator.read_text() == "ready", "Synthetic destructive action was activated"
+            print(f"Verified owner review by {method}. The protected control was untouched.", flush=True)
     except Exception:
         if started is not None:
             report_failure(container, started, mode)
@@ -931,4 +932,8 @@ def exercise(mode, *, install=True, warm=False, method="coordinates"):
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (OSError, subprocess.SubprocessError) as error:
+        # System errors can include device identifiers, arguments and paths.
+        sys.exit(f"Simulator test interrupted ({type(error).__name__}).")
