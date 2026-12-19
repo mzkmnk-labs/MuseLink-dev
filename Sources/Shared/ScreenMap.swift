@@ -53,8 +53,12 @@ struct PilotElementIndex {
         init(_ item: Sample, app: String) {
             self.app = app
             role = item.role
-            identity = item.identity
-            label = item.identity == nil ? PilotElement.normalized(item.label) : ""
+            // A SwiftUI tab can acquire a new generated identifier on a
+            // clock tick even when its name, role and frame are unchanged.
+            // Use its unique tab name. Duplicate names are omitted below,
+            // and the Runner still compares the full element before a tap.
+            identity = item.role == .tab ? nil : item.identity
+            label = identity == nil ? PilotElement.normalized(item.label) : ""
         }
     }
 

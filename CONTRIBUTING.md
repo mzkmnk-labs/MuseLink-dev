@@ -60,13 +60,15 @@ bash scripts/test-pilot.sh --simulator
 Keep the virtual environment and `SDK` from the protocol checks active. PilotLab builds a Simulator-only host, Runner, board, writer and chat. It substitutes a local SDK peer for the Muse service and limits app selection to these fixtures. A separate Vision process reads returned JPEGs. The tests never require your pairing file or private apps.
 
 ```sh
-bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --elements --path --partial --danger
+bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --elements --path --path-tabs --partial --danger
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --roam --move --roam-scroll --roam-pages --many
 bash scripts/test-pilot-loop.sh "$SDK" --alert --secure --no-field --wrong-source --stop
 # Optional interactive check, run separately on a Dynamic Island Simulator
 bash scripts/test-pilot-loop.sh "$SDK" --live-stop
 xcrun simctl shutdown "$MUSELINK_TEST_SIMULATOR"
 ```
+
+The `--path-tabs` case opens a test tab bar and follows two Japanese labels in one call. The `--danger` case starts three sessions to check that a simulated Delete button stays untouched through coordinates, an element number and a path.
 
 Keep the selected Simulator idle during automated scenarios. For the separate `--live-stop` scenario, enable Live Activities and leave the synthetic Board visible. When the terminal asks, expand the Dynamic Island and tap **Stop**. This case expects the short background allowance and the custom Live Activity. It checks for a stop before any input. If iOS grants the system-managed progress display instead, test its cancellation separately.
 

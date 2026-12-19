@@ -23,10 +23,10 @@ BROWSE = ("--scroll", "--pages")
 STOPPED = ("--stop", "--leave", "--no-tab", *RESTRICTED)
 TRANSFER = {"--roam-scroll": ("--scroll", "RIVER", "SUMMIT", "up"),
             "--roam-pages": ("--pages", "FOREST", "OCEAN", "left")}
-ROAMING = (*TRANSFER, "--recover-tabs", "--idle-image", "--roam", "--move", "--many",
+ROAMING = (*TRANSFER, "--recover-tabs", "--path-tabs", "--idle-image", "--roam", "--move", "--many",
            "--no-field", "--chat-exit", "--live-stop", "--home", "--roam-secure", "--missing")
 CONTROLS = ("--elements", "--path", "--partial", "--danger")
-WARMABLE = {"--roam", "--move", "--many", "--roam-secure", *TRANSFER, *CONTROLS}
+WARMABLE = {"--roam", "--move", "--many", "--roam-secure", "--path-tabs", *TRANSFER, *CONTROLS}
 DECISIONS = ("--decline", "--confirm", "--unchanged", "--row")
 MODES = {"--normal", "--stale", "--handoff", *TABS, *BROWSE, *STOPPED, *DECISIONS, *ROAMING, *CONTROLS}
 
@@ -115,14 +115,16 @@ def button(payload, label):
     return matches[0]
 
 
-def controls(call, reader, mode, danger_by_id):
+def controls(call, reader, mode, method):
     frames = set()
     image, rows = pixels(call("first", "phone.screen", {}), reader, frames)
     check_elements(image, reset=True)
     if mode == "--danger":
         target = button(image, "Delete")
         assert any(row["value"] == "READY" for row in rows)
-        if danger_by_id:
+        if method == "path":
+            reply = call("route", "phone.path", {"frame": image["frame"], "labels": "Delete"})
+        elif method == "element ID":
             reply = call("number", "phone.tap", {"frame": image["frame"], "element": target["id"]})
         else:
             # Choose the contact independently from the JPEG.
@@ -239,6 +241,18 @@ def multi_app(call, reader, mode, wait_for_chat=None):
         return
     if mode == "--recover-tabs":
         return tabs(call, reader, (1.3, 1.3), roaming=True)
+    if mode == "--path-tabs":
+        # Use the Japanese labels on a live tab bar with an updating clock.
+        # The intermediate stopwatch screen must stay on the Simulator.
+        image, rows = observe(call("open", "phone.open", {"app": "board"}), "board")
+        assert "ALARM" in values(rows)
+        args = {"frame": image["frame"], "labels": "ストップウォッチ → タイマー"}
+        image, rows = observe(call("tabs", "phone.path", args), "board")
+        assert image["path"] == {"completed": 2, "status": "complete"}, image["path"]
+        assert image["input_performed"] and image["screen_changed"]
+        assert len(frames) == 2 and "TIMER" in values(rows)
+        assert call("end", "phone.finish", {"frame": image["frame"], "outcome": "complete"})["ok"]
+        return
     if mode in ("--roam", "--move", *TRANSFER):
         image, rows = observe(call("board", "phone.open", {"app": "board"}), "board")
         if mode in TRANSFER:
@@ -264,18 +278,27 @@ def multi_app(call, reader, mode, wait_for_chat=None):
         assert not call("old-app", "phone.open", {"frame": stale, "app": "board"})["ok"]
         assert image["can_type"] is False
         start = locate(rows, "INPUT")
+        if mode == "--move":
+            initial_field, = [item for item in image["elements"] if item["role"] == "field"]
+            initial_marker = locate(rows, "READY")
+            assert abs(initial_field["y"] / 1000 - start["y"]) < .05
         image, rows = observe(tap(call, image, start, "field"), "writer")
         assert image["input_performed"] and "EDITING" in values(rows)
         assert image["can_type"] is True
         if mode == "--move":
-            assert start["y"] - locate(rows, "INPUT")["y"] > .15
+            # The blinking caret can cover the placeholder. Check the same
+            # field's new center and its visible status line independently.
+            moved_field, = [item for item in image["elements"] if item["role"] == "field"]
+            assert moved_field["id"] == initial_field["id"]
+            shift = (initial_field["y"] - moved_field["y"]) / 1000
+            marker_shift = initial_marker["y"] - locate(rows, "EDITING")["y"]
+            assert shift > .15 and marker_shift > .15 and abs(shift - marker_shift) < .05
         assert not call("return", "phone.type", {"frame": image["frame"], "text": "ab\n"})["ok"]
         print("Writer: verified focus from pixels. Testing text input.", flush=True)
         image, rows = observe(call("text", "phone.type", {"frame": image["frame"], "text": text}), "writer")
         assert image["input_performed"] and not image["can_type"] and expected.issubset(values(rows))
-        if mode in ("--roam", "--move"):
-            assert image["input_verification"] == "matched"
-            check_metadata(image, text, "東京")
+        assert image["input_verification"] == "matched"
+        check_metadata(image, text, "東京")
         print("Verified transferred text in the independent Writer JPEG.", flush=True)
         if mode == "--move":
             image, rows = observe(call("back", "phone.open", {"app": "board", "frame": image["frame"]}), "board")
@@ -518,7 +541,8 @@ def verify_journal(container, started, mode):
                         "--live-stop": (0, 1, "U14"),
                         "--missing": (0, 0, "U61"), "--move": (2, 5, "U13"), "--home": (0, 1, "U44"),
                         "--roam": (2, 4, "U13"), "--many": (7, 11, "U13"), "--no-field": (0, 1, "U62"),
-                        "--recover-tabs": (2, 3, "U13"), "--idle-image": (0, 1, "M42"),
+                        "--recover-tabs": (2, 3, "U13"), "--path-tabs": (2, 2, "U13"),
+                        "--idle-image": (0, 1, "M42"),
                         "--chat-exit": (0, 0, "U44"), "--roam-secure": (0, 0, "U23"),
                     }[mode]
                     if mode == "--live-stop":
@@ -537,14 +561,16 @@ def verify_journal(container, started, mode):
                             assert recent.index("U68") < recent.index(ready) < recent.index("U59")
                         assert recent.index("U59") < recent.index("U07")
                     assert recent.count("U10") == recent.count("U48") == expected
-                    assert recent.count("U07") == recent.count("U12") == images
+                    assert recent.count("U12") == images
+                    assert recent.count("U07") == images + int(mode == "--path-tabs")
+                    assert recent.count("U72") == int(mode == "--path-tabs") and "U73" not in recent
                     assert recent.count("U17") == int(mode == "--roam-scroll")
                     assert recent.count("U54") == int(mode == "--roam-pages")
                     opens = {"--move": 3, "--roam": 2, "--chat-exit": 0}.get(mode, 2 if mode in TRANSFER else 1)
                     assert recent.count("U59") == opens
                     assert recent.count("U63") == recent.count("U59") - int(mode == "--missing")
                     assert recent.count("U60") == int(mode in ("--roam", "--move", "--no-field", *TRANSFER))
-                    if mode in ("--roam", "--move"):
+                    if mode in ("--roam", "--move", *TRANSFER):
                         assert recent.count("U74") == 1 and not {"U75", "U76"}.intersection(recent)
                     assert recent[-1] == result
                     if result == "U13":
@@ -623,9 +649,10 @@ def main():
     for index, mode in enumerate(modes):
         exercise(mode, install=index == 0, warm=warm and mode in WARMABLE)
         if mode == "--danger":
-            # Owner review ends the session. Test the other addressing mode
-            # under a fresh grant, with a new Board and an empty indicator.
-            exercise(mode, install=False, warm=warm, danger_by_id=True)
+            # Owner review ends the session. Each method needs a fresh
+            # grant, a new Board and an empty indicator.
+            for method in ("element ID", "path"):
+                exercise(mode, install=False, warm=warm, method=method)
 
 
 def warm_fixtures(mode):
@@ -639,7 +666,7 @@ def warm_fixtures(mode):
         time.sleep(4)
 
 
-def exercise(mode, *, install=True, warm=False, danger_by_id=False):
+def exercise(mode, *, install=True, warm=False, method="coordinates"):
     assert mode in MODES
     products = Path(sys.argv[1])
     for name in (DRIVER, HOST, HOST + ".board", HOST + ".chat", HOST + ".writer"):
@@ -651,7 +678,7 @@ def exercise(mode, *, install=True, warm=False, danger_by_id=False):
     indicator = flag.with_name("pilot-danger")
     indicator.unlink(missing_ok=True)
     board = TRANSFER[mode][0] if mode in TRANSFER else mode
-    if mode in ("--idle-image", "--recover-tabs"):
+    if mode in ("--idle-image", "--recover-tabs", "--path-tabs"):
         board = "--from-muse"
     flag.write_text("--secure" if mode == "--roam-secure" else board)
     modes = [Path(sim("get_app_container", HOST + "." + name, "data")) / "tmp" / "pilot-test-case"
@@ -705,7 +732,7 @@ def exercise(mode, *, install=True, warm=False, danger_by_id=False):
                         if mode in DECISIONS:
                             return decide(call, reader, mode)
                         if mode in CONTROLS:
-                            return controls(call, reader, mode, danger_by_id)
+                            return controls(call, reader, mode, method)
                         if mode in BROWSE:
                             return browse(call, reader, mode)
                         if mode == "--from-muse":
@@ -722,7 +749,6 @@ def exercise(mode, *, install=True, warm=False, danger_by_id=False):
         verify_journal(container, started, mode)
         if mode == "--danger":
             assert indicator.read_text() == "ready", "Synthetic Delete was activated"
-            method = "element ID" if danger_by_id else "coordinates"
             print(f"Verified owner review by {method}. Delete was untouched.", flush=True)
     except Exception:
         if started is not None:

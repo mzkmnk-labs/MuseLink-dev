@@ -78,6 +78,22 @@ extension PilotTests {
         expect(index.elements([first[1], sample("BACK", spot)], app: "A").isEmpty)
         expect(index.elements([first[0], sample("Other", other, 91)], app: "A").isEmpty)
 
+        // A clock tick can regenerate tab identifiers. Rechecking a tap
+        // still needs a unique name, the same role and an unchanged center.
+        func tab(_ name: String, _ point: PilotPoint, _ identity: Int?) -> PilotElementIndex.Sample {
+            .init(role: .tab, label: name, center: point, identity: identity)
+        }
+        let stopwatch = index.elements([tab("ストップウォッチ", spot, 101)], app: "A")
+        expectEqual(stopwatch.count, 1)
+        expectEqual(index.elements([tab("ストップウォッチ", spot, 202)], app: "A"), stopwatch)
+        expectEqual(index.elements([tab("ストップウォッチ", spot, nil)], app: "A"), stopwatch)
+        let moved = index.elements([tab("ストップウォッチ", other, 303)], app: "A")
+        expectEqual(moved.first?.id, stopwatch.first?.id)
+        expect(moved != stopwatch)
+        expect(index.elements([tab("タイマー", spot, 101)], app: "A").first?.id != stopwatch.first?.id)
+        expect(index.elements([tab("ストップウォッチ", spot, 101)], app: "B").first?.id != stopwatch.first?.id)
+        expect(index.elements([tab("Timer", spot, 404), tab("ＴＩＭＥＲ", other, 505)], app: "A").isEmpty)
+
         for point in [PilotPoint(x: 21, y: 500), .init(x: 500, y: 79), .init(x: 500, y: 964)] {
             expect(index.elements([sample("Hidden", point)], app: "A").isEmpty)
             expect(!PilotElement.allowed([.init(id: 1, role: .button, label: "Hidden", center: point)]))
