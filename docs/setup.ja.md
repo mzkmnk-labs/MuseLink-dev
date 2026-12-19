@@ -24,7 +24,7 @@ open MuseMouse.xcodeproj
 
 XcodeでApple Accountにサインインします。**Personal Team** では私物の端末向けの開発署名を無料で利用でき、定期的な再署名が必要です。有料チームの場合は対象端末と下記の各バンドルIDに対する署名権限を確認します。どちらも単独のUIテスト用Runnerを署名できるかは、実際のXcode環境で確認してください。[Appleのアカウントの説明](https://developer.apple.com/help/account/basics/about-your-developer-account)と[実機での準備手順](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices)も参照してください。
 
-標準構成では、MuseMouseに **MuseProgress** という拡張機能が組み込まれます。ライブアクティビティに処理状況、残り時間、画面の確認回数と「停止」ボタンを表示できます。インストールするアプリは2つです。
+標準構成では、MuseMouseに **MuseProgress** という拡張機能が組み込まれます。ライブアクティビティに「動作中」または「待機中」、残り時間と「停止」ボタンが表示されます。表示上の残り時間がなくなると「時間切れ」になります。前のセッションが中断された場合は、次に開始したときに結果を確認するよう案内します。自動では再開しません。インストールするアプリは2つです。
 
 | ターゲット | 対象のiPhone用に開発プロファイルを準備するID |
 | --- | --- |

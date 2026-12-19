@@ -24,7 +24,7 @@ open MuseMouse.xcodeproj
 
 Sign in to your Apple Account in Xcode. A **Personal Team** can provide free development signing for personal device testing and requires periodic reprovisioning. A paid team needs permission to sign for the device and each bundle ID below. Neither account type guarantees that Xcode can provision the standalone UI test runner on your device. See [Apple's account overview](https://developer.apple.com/help/account/basics/about-your-developer-account) and [device setup](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).
 
-The default build embeds **MuseProgress** inside MuseMouse. This Live Activity can show the session stage, time remaining, screen check count and a **Stop** button. You still install just two apps.
+The default build embeds **MuseProgress** inside MuseMouse. The Live Activity shows **Working** or **Waiting**, a countdown and **Stop**. **Out of time** means the displayed allowance has run out. If the previous session was interrupted, the next start reminds you to check the result. Nothing resumes automatically. You still install just two apps.
 
 | Target | Development profile for your iPhone |
 | --- | --- |

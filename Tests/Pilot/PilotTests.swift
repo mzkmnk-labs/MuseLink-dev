@@ -21,6 +21,7 @@ import UIKit
         swipes()
         sessions()
         requestLifecycle()
+        progressStops()
         multiApp()
         try envelopes()
         try await pair()
@@ -32,39 +33,41 @@ import UIKit
 
     static func progress() {
         let start = ContinuousClock.now
-        var window = PilotProgress(started: start)
-        expectEqual(window.report(.waiting, at: start - .milliseconds(1)), nil)
-        let first = window.report(.waiting, at: start)
-        expectEqual(first?.remaining, 180)
-        expectEqual(window.report(.waiting, at: start + .milliseconds(990)), nil)
-        expectEqual(window.report(.opening, at: start + .milliseconds(995))?.elapsed, 0)
-        expectEqual(window.report(.thinking, at: start + .seconds(10))?.logSample, true)
-        expectEqual(window.report(.reading, at: start + .seconds(9)), nil)
-        expectEqual(window.report(.sending, at: start + .seconds(10))?.logSample, false)
-        expectEqual(window.report(.checking, at: start + .seconds(179))?.remaining, 1)
-        expectEqual(window.report(.waiting, at: start + .seconds(180)), nil)
+        let date = Date(timeIntervalSince1970: 1000)
+        var window = PilotProgress(started: start, startDate: date)
+        let end = start + .seconds(PilotGrant.lifetime)
+        var reporter = PilotProgress.Reporter()
+        expectEqual(reporter.report(window, at: start - .milliseconds(1)), nil)
+        expectEqual(reporter.report(window, at: start)?.remaining, 180)
+        expectEqual(reporter.report(window, at: start), nil)
+        window.update(.waiting, deadline: end)
+        expectEqual(reporter.report(window, at: start)?.status, .waiting)
+        expectEqual(reporter.report(window, at: start + .seconds(10))?.logSample, true)
+        expectEqual(reporter.report(window, at: start + .seconds(9)), nil)
+        window.update(.working, deadline: end + .seconds(30))
+        expectEqual(reporter.report(window, at: start + .seconds(10))?.logSample, false)
+        expectEqual(reporter.report(window, at: end - .seconds(1))?.remaining, 1)
+        expectEqual(reporter.report(window, at: end)?.status, .outOfTime)
+        expectEqual(reporter.report(window, at: end + .seconds(1)), nil)
+        expectEqual(window.window, date...date.addingTimeInterval(180))
 
         // Synthetic waits for a slow owner response followed by a fast app switch.
-        for (grant, open, read, sent, expiry) in [(1000, 29250, 30750, 31250, 32500),
-                                                  (1500, 37250, 37750, 39000, 40000)] {
+        for (grant, open, expiry) in [(1000, 29250, 32500), (1500, 37250, 40000)] {
             var clock = PilotProgress(started: start)
-            var events: [(Int, PilotProgress.Stage)] = [(open, .opening), (read, .reading), (sent, .thinking)]
-            for tick in stride(from: grant, to: expiry, by: 5000) {
-                let phase: PilotProgress.Stage = tick < open ? .waiting : tick < read ? .opening :
-                    tick < sent ? .reading : .thinking
-                events.append((tick, phase))
-            }
+            var reports = PilotProgress.Reporter()
             var previous = 0
             var samples = 0
-            for (ms, stage) in events.sorted(by: { $0.0 < $1.0 }) {
-                guard let report = clock.report(stage, at: start + .milliseconds(ms)) else {
+            for ms in (Array(stride(from: grant, to: expiry, by: 5000)) + [open]).sorted() {
+                let waiting = ms < open
+                clock.update(waiting ? .waiting : .working, deadline: end)
+                guard let report = reports.report(clock, at: start + .milliseconds(ms)) else {
                     expect(false, "missing progress at \(ms)ms")
                     continue
                 }
                 expect(ms - previous <= 5000)
                 expectEqual(report.elapsed, Int64(ms / 1000))
-                expectEqual(report.elapsed + report.remaining, Int64(PilotGrant.lifetime))
-                expectEqual(report.stage, stage)
+                expectEqual(report.remaining, Int64((180000 - ms) / 1000))
+                expectEqual(report.status, waiting ? .waiting : .working)
                 if report.logSample { samples += 1 }
                 previous = ms
             }
