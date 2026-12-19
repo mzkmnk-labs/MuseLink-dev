@@ -20,6 +20,7 @@ import UIKit
         progress()
         swipes()
         sessions()
+        requestLifecycle()
         multiApp()
         try envelopes()
         try await pair()
