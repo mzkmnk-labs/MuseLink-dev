@@ -520,8 +520,8 @@ import UIKit
     }
 
     @MainActor static func bitmaps() async throws {
-        func frame(_ point: PilotPoint? = nil, landscape: Bool = false, tabs: Bool = false,
-                   square: CGFloat = 20, keyboard: CGFloat? = nil) -> PilotFrame? {
+        func sample(_ point: PilotPoint? = nil, landscape: Bool = false, tabs: Bool = false,
+                    square: CGFloat = 20, keyboard: CGFloat? = nil) -> PilotFrame.Sample? {
             let size = landscape ? CGSize(width: 840, height: 390) : CGSize(width: 390, height: 840)
             let renderer = UIGraphicsImageRenderer(size: size)
             let input = renderer.image { context in
@@ -535,8 +535,26 @@ import UIKit
                                         y: 840.0 * CGFloat(point.y) / 1000 - square / 2, width: square, height: square))
                 }
             }
-            return PilotFrame(input, tabBar: tabs, keyboardTop: keyboard)
+            return PilotFrame.sample(input, tabBar: tabs, keyboardTop: keyboard)
         }
+        func frame(_ point: PilotPoint? = nil, landscape: Bool = false, tabs: Bool = false,
+                   square: CGFloat = 20, keyboard: CGFloat? = nil) -> PilotFrame? {
+            try? sample(point, landscape: landscape, tabs: tabs, square: square, keyboard: keyboard)?.encoded()
+        }
+        guard let clear = sample(), let small = sample(spot), let moving = sample(spot, square: 88),
+              let masked = sample(keyboard: 0.55), let tabs = sample(tabs: true) else { expect(false); return }
+        var stability = PilotFrame.Stability()
+        // A moving opening cover must not count towards either end of a stable pair.
+        for sample in [clear, small, moving, clear, small] { expect(!stability.accept(sample)) }
+        expect(stability.accept(clear))
+        expect(!stability.accept(masked))
+        expect(stability.accept(masked))
+        expect(!stability.accept(clear))
+        expect(!stability.accept(tabs))
+        expect(!stability.accept(clear))
+        expect(!stability.accept(small, around: spot))
+        expect(!stability.accept(clear, around: spot))
+        expect(stability.accept(clear, around: spot))
         guard let base = frame(), let altered = frame(spot) else { expect(false); return }
         expect(!base.reduced && base.reviewJPEG == base.jpeg)
         expect(frame(landscape: true) == nil)

@@ -24,7 +24,8 @@ import SwiftUI
 
     private var lowered: Bool {
         if deferred { return !moving }
-        return !editing && ["--move", "--refresh-field", "--pending-field", "--dense-field", "--stale-field"].contains(mode)
+        return !editing && ["--move", "--refresh-field", "--pending-field", "--dense-field",
+                            "--opening-field", "--stale-field"].contains(mode)
     }
 
     var body: some Scene {
@@ -96,10 +97,15 @@ import SwiftUI
             .padding(.horizontal, 28)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
-                if mode == "--dense-field" {
+                if mode == "--dense-field" || mode == "--opening-field" {
                     Image(uiImage: Self.texture).resizable().interpolation(.none).ignoresSafeArea()
                 } else {
                     Color(red: 0.93, green: 0.98, blue: 0.97).ignoresSafeArea()
+                }
+            }
+            .overlay {
+                if mode == "--opening-field" || mode == "--unstable-screen" {
+                    OpeningCover(continuous: mode == "--unstable-screen")
                 }
             }
             .preferredColorScheme(.light)
@@ -107,6 +113,33 @@ import SwiftUI
     }
 
     private static let texture = DenseImage().image
+}
+
+/// Change large regions on every tick. Start again on activation so
+/// prelaunching the fixture cannot skip the transition.
+private struct OpeningCover: View {
+    let continuous: Bool
+    @Environment(\.scenePhase) private var phase
+    @State private var tick = 0
+
+    var body: some View {
+        ZStack {
+            if continuous || tick < 24 {
+                GeometryReader { view in
+                    Color.teal.frame(width: view.size.width / 10)
+                        .offset(x: view.size.width * CGFloat(tick % 64) / 70)
+                }.background(.white).ignoresSafeArea()
+            }
+        }
+        .task(id: phase) {
+            tick = 0
+            guard phase == .active else { return }
+            while continuous || tick < 24 {
+                do { try await Task.sleep(for: .milliseconds(65)) } catch { return }
+                tick += 1
+            }
+        }
+    }
 }
 
 /// Simulate a search sheet whose field moves first. The keyboard appears

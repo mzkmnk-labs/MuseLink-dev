@@ -24,14 +24,14 @@ STOPPED = ("--stop", "--leave", "--no-tab", *RESTRICTED)
 TRANSFER = {"--roam-scroll": ("--scroll", "RIVER", "SUMMIT", "up"),
             "--roam-pages": ("--pages", "FOREST", "OCEAN", "left")}
 DELAYED = ("--late-field", "--anonymous-field", "--renamed-field", "--custom-panel")
-FIELDS = ("--refresh-field", "--pending-field", "--dense-field", "--stale-field", *DELAYED)
+FIELDS = ("--refresh-field", "--pending-field", "--dense-field", "--opening-field", "--stale-field", *DELAYED)
 UNVERIFIED = ("--button-field", "--replaced-field", "--reused-field", "--no-keyboard")
 ROAMING = (*TRANSFER, "--page-cycle", "--recover-tabs", "--path-tabs", "--idle-image", "--roam", "--move",
            *FIELDS, *UNVERIFIED, "--duplicate-field", "--many",
-           "--no-field", "--chat-exit", "--live-stop", "--home", "--roam-secure", "--missing")
+           "--no-field", "--chat-exit", "--live-stop", "--home", "--roam-secure", "--unstable-screen", "--missing")
 CONTROLS = ("--elements", "--path", "--partial", "--danger")
 WARMABLE = {"--page-cycle", "--roam", "--move", *FIELDS, *UNVERIFIED, "--duplicate-field", "--many", "--roam-secure",
-            "--path-tabs", *TRANSFER, *CONTROLS}
+            "--unstable-screen", "--path-tabs", *TRANSFER, *CONTROLS}
 DECISIONS = ("--decline", "--confirm", "--unchanged", "--row")
 MODES = {"--normal", "--stale", "--handoff", *TABS, *BROWSE, *STOPPED, *DECISIONS, *ROAMING, *CONTROLS}
 
@@ -229,8 +229,9 @@ def multi_app(call, reader, mode, wait_for_chat=None):
         response = call("missing-app", "phone.open", {"app": "missing"})
         assert not response["ok"] and "data_base64" not in str(response)
         return
-    if mode == "--roam-secure":
-        blocked = call("secure", "phone.open", {"app": "board"})
+    if mode in ("--roam-secure", "--unstable-screen"):
+        app = "board" if mode == "--roam-secure" else "writer"
+        blocked = call("blocked", "phone.open", {"app": app})
         assert not blocked["ok"] and "payload" not in blocked and "data_base64" not in str(blocked)
         return
     if mode == "--live-stop":
@@ -319,7 +320,9 @@ def multi_app(call, reader, mode, wait_for_chat=None):
                     raise AssertionError("Action stayed pending")
             return observe(reply, "writer")
 
-        image, _ = action_result("open", "phone.open", {"app": "writer"})
+        image, rows = action_result("open", "phone.open", {"app": "writer"})
+        if mode == "--opening-field":
+            assert "INPUT" in values(rows), "Opening cover still visible"
         assert "input_performed" not in image and image["elements_reset"]
         assert image["can_type"] is False
         field, = [item for item in image["elements"] if item["role"] == "field"]
@@ -682,6 +685,7 @@ def verify_journal(container, started, mode):
                         "--recover-tabs": (2, 3, "U13"), "--path-tabs": (2, 2, "U13"),
                         "--idle-image": (0, 1, "M42"),
                         "--chat-exit": (0, 0, "U44"), "--roam-secure": (0, 0, "U23"),
+                        "--unstable-screen": (0, 0, "U23"),
                     }[mode]
                     if mode in DELAYED:
                         assert recent.count("U83") == recent.count("U78") == 1
@@ -697,7 +701,9 @@ def verify_journal(container, started, mode):
                         assert reason in recent and not {"U77", "U74", "U75", "U76"}.intersection(recent)
                     if mode == "--duplicate-field":
                         assert recent[-2:] == ["U94", "U62"] and recent.count("U83") == 1
-                    if mode == "--dense-field":
+                    if mode == "--unstable-screen":
+                        assert recent[-3:] == ["U63", "U91", "U23"]
+                    if mode in ("--dense-field", "--opening-field"):
                         assert recent.index("U92") < recent.index("U07")
                     if mode == "--refresh-field":
                         assert recent.count("U82") == 1 and recent.count("U77") == 2

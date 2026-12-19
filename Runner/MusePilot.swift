@@ -119,21 +119,58 @@ final class MusePilot: XCTestCase {
         return layout
     }
 
-    private func read() throws -> PilotFrame {
+    private struct Surface: Equatable {
+        let tabs: Bool
+        let keyboard: PilotKeyboard
+    }
+
+    private func surface() throws -> Surface {
         try checkCapture()
         let tabs = target.tabBars.firstMatch.exists
+        let layout = roaming ? keyboard() : .hidden
+        guard visible else { throw LostForeground() }
+        return Surface(tabs: tabs, keyboard: layout)
+    }
+
+    private struct Sampling {
+        var earliest = ContinuousClock.now
+        var adjacent: Surface?
+        var stability = PilotFrame.Stability()
+    }
+
+    private func read(_ sampling: inout Sampling,
+                      until deadline: ContinuousClock.Instant) async throws -> PilotFrame.Sample {
+        if .now < sampling.earliest {
+            sampling.adjacent = nil
+            try await Task.sleep(until: min(sampling.earliest, deadline), clock: .continuous)
+        }
+        guard .now < deadline else { throw PilotBlock.unstable }
+        let opening = roaming && last == nil
+        let started = ContinuousClock.now
         // Discard a transient, unusable sample. Start again with every
         // protection check, never retry a blocked surface or a gesture.
         for attempt in 0..<2 {
-            if attempt > 0 { try checkCapture() }
-            let before = roaming ? keyboard() : .hidden
+            if attempt > 0 { sampling.stability = PilotFrame.Stability() }
+            let before = try sampling.adjacent ?? surface()
+            sampling.adjacent = nil
+            guard before.keyboard != .invalid else { continue }
             guard visible else { throw LostForeground() }
-            guard before != .invalid else { continue }
+            guard .now < deadline else { throw PilotBlock.unstable }
+            sampling.earliest = (opening ? .now : started) + .milliseconds(150)
             let image = autoreleasepool {
-                PilotFrame(target.screenshot().image, tabBar: tabs, keyboardTop: before.top)
+                PilotFrame.sample(target.screenshot().image, tabBar: before.tabs, keyboardTop: before.keyboard.top)
             }
             guard visible else { throw LostForeground() }
-            guard before == keyboard() else { continue }
+            if opening {
+                // During app opening, one live check between consecutive
+                // captures can verify both sides. Never carry it over a wait.
+                await Task.yield()
+                let after = try surface()
+                guard before == after else { continue }
+                if image != nil { sampling.adjacent = after }
+            } else {
+                guard before.keyboard == keyboard() else { continue }
+            }
             if let image { return image }
             if attempt == 1 { throw PilotBlock.image }
         }
@@ -147,39 +184,31 @@ final class MusePilot: XCTestCase {
                          expectingKeyboard: Bool = false) async throws -> PilotFrame {
         let deadline = min(end, .now + .seconds(3))
         let keyboardDeadline = min(deadline, .now + .milliseconds(950))
-        var sampled = ContinuousClock.now
-        var prior = try read()
-        var checkedTransition = false
+        var sampling = Sampling()
+        var local: PilotFrame?
         while visible && .now < deadline {
-            // The alert checks and the capture itself may already take
-            // longer than the sampling interval. Count that time too.
-            // A local label search benefits from a head start. For a remote
-            // view, wait for the latest pixels to avoid redundant scans.
-            if point == nil && reading != .hints { beginReading(prior) }
-            let earliest = sampled + .milliseconds(150)
-            if .now < earliest { try await Task.sleep(until: earliest, clock: .continuous) }
-            sampled = .now
-            let next = try read()
-            if prior.keyboardTop == next.keyboardTop,
-               let change = prior.changes(from: next, around: point, through: finish), change.settled {
-                // A newly displayed button may still be releasing its highlight.
-                // Take one more sample on a small transition, then allow
-                // continuously updating labels such as a stopwatch.
-                // A search sheet may look stable before its keyboard appears.
-                let waiting = expectingKeyboard && next.keyboardTop == nil && .now < keyboardDeadline
-                if !waiting && (point != nil || change.total <= 22 || checkedTransition) {
-                    try checkCapture()
-                    if point == nil && (reading == .hints || prior.reviewJPEG != next.reviewJPEG) {
-                        recognition?.cancel()
-                        beginReading(next)
-                    }
-                    return next
+            let next = try await read(&sampling, until: deadline)
+            guard .now < deadline else { break }
+            // A search sheet may look stable before its keyboard appears.
+            let waiting = expectingKeyboard && next.keyboardTop == nil && .now < keyboardDeadline
+            if sampling.stability.accept(next, around: point, through: finish), !waiting {
+                let frame = try next.encoded()
+                try checkCapture()
+                guard .now < deadline else { break }
+                if point == nil && local?.reviewJPEG != frame.reviewJPEG {
+                    recognition?.cancel()
+                    beginReading(frame)
                 }
-                checkedTransition = true
+                return frame
             }
             recognition?.cancel()
             recognition = nil
-            prior = next
+            // Only the local example needs a head start on label recognition.
+            if point == nil && reading.needsText(after: grant.inputs) {
+                let frame = try next.encoded()
+                local = frame
+                beginReading(frame)
+            }
         }
         guard visible else { throw LostForeground() }
         throw PilotBlock.unstable

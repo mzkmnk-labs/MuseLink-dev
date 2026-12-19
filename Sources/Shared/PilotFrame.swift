@@ -58,20 +58,55 @@ struct PilotFrame {
     private static let columns = 156
     private static let rows = 324
 
-    init?(_ original: UIImage, tabBar: Bool = false, keyboardTop: CGFloat? = nil) {
-        if let keyboardTop, !(0.1...1).contains(keyboardTop) { return nil }
-        self.keyboardTop = keyboardTop
-        let mask = max(tabBar ? Self.tabMask : Self.bottomMask, 1 - (keyboardTop ?? 1))
-        visibleBottom = 1 - mask
-        let width = original.size.width, height = original.size.height
-        guard width >= 280, height > width, height / width < 3, original.imageOrientation == .up else { return nil }
-        size = original.size
+    /// A local, already masked sample. During a transition only its grid
+    /// is needed. Do not spend the sampling window compressing rejected images.
+    struct Sample {
+        fileprivate let clean: UIImage
+        fileprivate let size: CGSize
+        fileprivate let visibleBottom: CGFloat
+        fileprivate let grid: [UInt8]
+        let keyboardTop: CGFloat?
+
+        func encoded() throws -> PilotFrame {
+            guard let frame = autoreleasepool(invoking: { PilotFrame(self) }) else { throw PilotBlock.image }
+            return frame
+        }
+    }
+
+    /// A small highlight or ticking label requires another comparison.
+    /// Evidence from before a larger change or a different mask is stale.
+    struct Stability {
+        private var prior: Sample?
+        private var confirming = false
+
+        mutating func accept(_ sample: Sample, around point: PilotPoint? = nil, through end: PilotPoint? = nil) -> Bool {
+            defer { prior = sample }
+            guard let prior, sample.size == prior.size, sample.keyboardTop == prior.keyboardTop,
+                  sample.visibleBottom == prior.visibleBottom else {
+                confirming = false
+                return false
+            }
+            let change = PilotFrame.compare(sample.grid, prior.grid, around: point, through: end)
+            defer { confirming = change.settled }
+            return change.settled && (point != nil || change.total <= 22 || confirming)
+        }
+    }
+
+    private static var renderFormat: UIGraphicsImageRendererFormat {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
         format.preferredRange = .standard
+        return format
+    }
+
+    static func sample(_ original: UIImage, tabBar: Bool = false, keyboardTop: CGFloat? = nil) -> Sample? {
+        if let keyboardTop, !(0.1...1).contains(keyboardTop) { return nil }
+        let mask = max(tabBar ? Self.tabMask : Self.bottomMask, 1 - (keyboardTop ?? 1))
+        let width = original.size.width, height = original.size.height
+        guard width >= 280, height > width, height / width < 3, original.imageOrientation == .up else { return nil }
         let output = CGSize(width: 630, height: (630 * height / width).rounded())
-        let clean = UIGraphicsImageRenderer(size: output, format: format).image { draw in
+        let clean = UIGraphicsImageRenderer(size: output, format: renderFormat).image { draw in
             original.draw(in: CGRect(origin: .zero, size: output))
             UIColor(white: 0.12, alpha: 1).setFill()
             draw.fill(CGRect(x: 0, y: 0, width: output.width, height: output.height * Self.topMask))
@@ -84,8 +119,19 @@ struct PilotFrame {
         context.interpolationQuality = .high
         context.draw(pixels, in: CGRect(x: 0, y: 0, width: Self.columns, height: Self.rows))
         guard let bytes = context.data else { return nil }
-        grid = Array(UnsafeBufferPointer(start: bytes.assumingMemoryBound(to: UInt8.self),
-                                         count: Self.columns * Self.rows * 4))
+        let grid = Array(UnsafeBufferPointer(start: bytes.assumingMemoryBound(to: UInt8.self),
+                                             count: Self.columns * Self.rows * 4))
+        return Sample(clean: clean, size: original.size, visibleBottom: 1 - mask, grid: grid, keyboardTop: keyboardTop)
+    }
+
+    init?(_ original: UIImage, tabBar: Bool = false, keyboardTop: CGFloat? = nil) {
+        guard let sample = Self.sample(original, tabBar: tabBar, keyboardTop: keyboardTop) else { return nil }
+        self.init(sample)
+    }
+
+    private init?(_ sample: Sample) {
+        (size, keyboardTop, visibleBottom, grid) = (sample.size, sample.keyboardTop, sample.visibleBottom, sample.grid)
+        let clean = sample.clean
         var originalJPEG: Data?
         for quality in [0.82, 0.63, 0.44, 0.30] {
             guard let data = clean.jpegData(compressionQuality: quality) else { continue }
@@ -100,6 +146,8 @@ struct PilotFrame {
         // lowest normal quality. Resize only the masked image. The safety
         // grid, screen coordinates and local review remain full size.
         guard let originalJPEG else { return nil }
+        let output = clean.size
+        let format = Self.renderFormat
         for width: CGFloat in [504, 378] {
             let small = CGSize(width: width, height: (width * output.height / output.width).rounded())
             let scaled = UIGraphicsImageRenderer(size: small, format: format).image { _ in
@@ -132,6 +180,11 @@ struct PilotFrame {
 
     func changes(from other: Self, around focus: PilotPoint? = nil, through end: PilotPoint? = nil) -> Changes? {
         guard size == other.size else { return nil }
+        return Self.compare(grid, other.grid, around: focus, through: end)
+    }
+
+    private static func compare(_ grid: [UInt8], _ other: [UInt8], around focus: PilotPoint?,
+                                through end: PilotPoint?) -> Changes {
         let columns = Self.columns, rows = Self.rows
         let x = (focus?.x ?? 0) * columns / 1000, y = (focus?.y ?? 0) * rows / 1000
         let x2 = end.map { $0.x * columns / 1000 } ?? x
@@ -142,9 +195,9 @@ struct PilotFrame {
         let nearY = (min(y, y2) - 11)...(max(y, y2) + 11)
         var different = 0, nearby = 0
         for i in stride(from: 0, to: grid.count, by: 4) {
-            if abs(Int(grid[i]) - Int(other.grid[i])) > 24 ||
-                abs(Int(grid[i+1]) - Int(other.grid[i+1])) > 24 ||
-                abs(Int(grid[i+2]) - Int(other.grid[i+2])) > 24 {
+            if abs(Int(grid[i]) - Int(other[i])) > 24 ||
+                abs(Int(grid[i+1]) - Int(other[i+1])) > 24 ||
+                abs(Int(grid[i+2]) - Int(other[i+2])) > 24 {
                 different += 1
                 if focus != nil, nearX.contains(i / 4 % columns), nearY.contains(i / 4 / columns) {
                     nearby += 1
