@@ -1,10 +1,12 @@
-## User-visible change
+## Summary
 
-Describe what a user can do and what still needs testing.
+Describe the change, any user-visible impact and what still needs testing.
+
+Related issue: <!-- e.g. Fixes #123, or N/A -->
 
 ## Evidence
 
-List the checks run and their outcomes. Distinguish an offline peer, a Simulator, unsigned device compilation and a supervised phone session.
+List the checks run (for example `make verify`) and any checks skipped. Distinguish local checks, SDK interoperability, a Simulator, unsigned device compilation and a supervised phone session.
 
 ## Review
 
