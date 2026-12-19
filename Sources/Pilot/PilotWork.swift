@@ -86,11 +86,12 @@ import UIKit
             }
         }
         guard registered else { event(.pilotDeclined); return }
-        let title = progress.status(at: .now).title
+        let status = progress.status(at: .now)
+        let subtitle = progress.systemSubtitle(for: status)
         submission = Task.detached { [weak self, identifier] in
             guard !Task.isCancelled else { return }
             let request = BGContinuedProcessingTaskRequest(identifier: identifier,
-                                                            title: title, subtitle: String(localized: "Session time"))
+                                                          title: status.title, subtitle: subtitle)
             // Never queue work that might begin after the user's request.
             request.strategy = .fail
             do { try await BGTaskScheduler.shared.submitTaskRequest(request) }
@@ -112,7 +113,7 @@ import UIKit
             processing.progress.totalUnitCount = max(1, progress.started.duration(to: progress.deadline).components.seconds)
             processing.progress.completedUnitCount = min(update.elapsed, processing.progress.totalUnitCount - 1)
         }
-        processing.updateTitle(update.status.title, subtitle: update.subtitle)
+        processing.updateTitle(update.status.title, subtitle: progress.systemSubtitle(for: update.status))
         if update.logSample { event?(.pilotTimeReported) }
     }
 

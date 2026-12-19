@@ -41,6 +41,7 @@
 "During this session, Muse can see the apps it opens, tap, swipe and type." = "この起動中は、Museが開くアプリの画面を共有し、タップ・スワイプ・文字入力ができます。";
 "Each time you open MusePilot-Runner, Muse can open apps, see their screens and text, tap, swipe and type for up to three minutes. Actions take effect immediately. Stay with your phone. Go Home to stop." = "MusePilot-Runnerを開くたびに、最長3分間、Museがアプリを開き、画面と文字を読み取り、タップ、スワイプ、文字入力を実行できます。操作はすぐに反映されます。画面を見守り、停止するにはホーム画面に戻ってください。";
 "Enable automatic sessions" = "自動開始を有効にする";
+"Ends by %@" = "最長 %@ まで";
 "Forget pairing" = "登録を解除";
 "Forget pairing?" = "登録を解除しますか？";
 "Full setup guide" = "詳しい設定手順";
@@ -132,7 +133,6 @@
 "Send muse-pairing.json to your iPhone privately. Import it here, then delete any extra copies. Never share the file." = "muse-pairing.jsonを自分のiPhoneに直接送り、この画面で読み込んだら余分なコピーを削除します。ほかの人には渡さないでください。";
 "Session ended" = "操作を終了しました";
 "Session stopped" = "操作を止めました";
-"Session time" = "セッション時間";
 "Session timed out" = "セッションがタイムアウトしました";
 "Session unavailable" = "セッションを開始できません";
 "Session" = "セッション";
@@ -173,7 +173,6 @@
 "Typed text did not match" = "入力した文字が一致しません";
 "Typed text verified" = "入力した文字が一致";
 "Unlock this iPhone and try again. Automatic sessions are off." = "iPhoneのロックを解除して再試行してください。自動開始はオフになっています。";
-"Up to %llds left" = "残り最長%lld秒";
 "Up to" = "最長";
 "Update MusePilot-Runner from your Mac and open it again." = "MacでMusePilot-Runnerを更新してから、もう一度開いてください。";
 "Use my phone. Open the stopwatch in Clock. Check the screen and switch to timers. Stop when you see the timers. Don’t start anything." = "スマホ操作して。時計でストップウォッチを表示してから、次の画面を見てタイマーに移って。何も開始せず、タイマーが見えたら終了して。";

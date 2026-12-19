@@ -35,13 +35,21 @@ struct PilotProgress {
         return startDate...startDate.addingTimeInterval(seconds)
     }
 
+    /// The system displays a static string between progress reports. Use the
+    /// same projected deadline as the timer, even if a report arrives late.
+    func systemSubtitle(for status: SessionStatus, locale: Locale = .autoupdatingCurrent,
+                        timeZone: TimeZone = .autoupdatingCurrent, bundle: Bundle = .main) -> String {
+        guard status.active else { return String(localized: "Session ended", bundle: bundle) }
+        let style = Date.FormatStyle(date: .omitted, time: .standard, locale: locale, timeZone: timeZone)
+        let time = window.upperBound.formatted(style)
+        return String(localized: "Ends by \(time)", bundle: bundle)
+    }
+
     struct Report: Equatable {
         let elapsed: Int64
         let remaining: Int64
         let status: SessionStatus
         let logSample: Bool
-
-        var subtitle: String { String(localized: "Up to \(remaining)s left") }
     }
 
     /// Throttle system updates independently of the app and Live Activity.

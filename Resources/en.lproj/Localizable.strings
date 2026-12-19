@@ -41,6 +41,7 @@
 "During this session, Muse can see the apps it opens, tap, swipe and type." = "During this session, Muse can see the apps it opens, tap, swipe and type.";
 "Each time you open MusePilot-Runner, Muse can open apps, see their screens and text, tap, swipe and type for up to three minutes. Actions take effect immediately. Stay with your phone. Go Home to stop." = "Each time you open MusePilot-Runner, Muse can open apps, see their screens and text, tap, swipe and type for up to three minutes. Actions take effect immediately. Stay with your phone. Go Home to stop.";
 "Enable automatic sessions" = "Enable automatic sessions";
+"Ends by %@" = "Ends by %@";
 "Forget pairing" = "Forget pairing";
 "Forget pairing?" = "Forget pairing?";
 "Full setup guide" = "Full setup guide";
@@ -132,7 +133,6 @@
 "Send muse-pairing.json to your iPhone privately. Import it here, then delete any extra copies. Never share the file." = "Send muse-pairing.json to your iPhone privately. Import it here, then delete any extra copies. Never share the file.";
 "Session ended" = "Session ended";
 "Session stopped" = "Session stopped";
-"Session time" = "Session time";
 "Session timed out" = "Session timed out";
 "Session unavailable" = "Session unavailable";
 "Session" = "Session";
@@ -173,7 +173,6 @@
 "Typed text did not match" = "Typed text did not match";
 "Typed text verified" = "Typed text verified";
 "Unlock this iPhone and try again. Automatic sessions are off." = "Unlock this iPhone and try again. Automatic sessions are off.";
-"Up to %llds left" = "Up to %llds left";
 "Up to" = "Up to";
 "Update MusePilot-Runner from your Mac and open it again." = "Update MusePilot-Runner from your Mac and open it again.";
 "Use my phone. Open the stopwatch in Clock. Check the screen and switch to timers. Stop when you see the timers. Don’t start anything." = "Use my phone. Open the stopwatch in Clock. Check the screen and switch to timers. Stop when you see the timers. Don’t start anything.";

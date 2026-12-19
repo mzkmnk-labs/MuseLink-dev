@@ -18,6 +18,9 @@ import UIKit
         expect(PilotTarget.checkedHost(hostID, runner: runnerID, plugin: "other") == nil)
         try screenContracts()
         progress()
+        #if os(macOS)
+        systemProgressSubtitles()
+        #endif
         swipes()
         sessions()
         requestLifecycle()
@@ -75,6 +78,45 @@ import UIKit
             expect(expiry - previous <= 5000)
         }
     }
+
+    #if os(macOS)
+    // The standalone Mac test runs at the repository root, outside an app bundle.
+    static func systemProgressSubtitles() {
+        let root = FileManager.default.currentDirectoryPath
+        guard let ja = Bundle(path: root + "/Resources/ja.lproj"),
+              let en = Bundle(path: root + "/Resources/en.lproj"),
+              let tokyo = TimeZone(identifier: "Asia/Tokyo"),
+              let utc = TimeZone(secondsFromGMT: 0) else { expect(false); return }
+        let start = ContinuousClock.now
+        let date = Date(timeIntervalSince1970: 42015) // 11:40:15 UTC
+        var progress = PilotProgress(started: start, startDate: date)
+        let limit = progress.deadline
+        let japanese = Locale(identifier: "ja_JP@hours=h23")
+        let english = Locale(identifier: "en_US@hours=h12")
+        func subtitle(_ status: SessionStatus) -> String {
+            progress.systemSubtitle(for: status, locale: japanese, timeZone: tokyo, bundle: ja)
+        }
+        expectEqual(subtitle(.working), "最長 20:43:15 まで")
+        let clock12 = progress.systemSubtitle(for: .working, locale: english, timeZone: tokyo, bundle: en)
+        expectEqual(clock12.split(whereSeparator: \.isWhitespace).joined(separator: " "), "Ends by 8:43:15 PM")
+        expectEqual(progress.systemSubtitle(for: .waiting, locale: Locale(identifier: "en_US@hours=h23"),
+                                            timeZone: utc, bundle: en), "Ends by 11:43:15")
+
+        var reporter = PilotProgress.Reporter()
+        for seconds in [40, 45] {
+            let now = start + .seconds(seconds)
+            guard let report = reporter.report(progress, at: now) else { expect(false); return }
+            expectEqual(report.remaining, Int64(180 - seconds))
+            expectEqual(subtitle(report.status), "最長 20:43:15 まで")
+        }
+        let shorter = start + .seconds(66)
+        progress.update(.waiting, deadline: shorter, at: start + .seconds(46))
+        expectEqual(subtitle(.waiting), "最長 20:41:21 まで")
+        progress.update(.working, deadline: limit, at: start + .seconds(50))
+        expectEqual(subtitle(.working), "最長 20:41:21 まで")
+        expectEqual(subtitle(progress.status(at: shorter)), "操作を終了しました")
+    }
+    #endif
 
     static func validate() {
         let tap = PilotCommand.act(frame, .tap(spot))
