@@ -117,6 +117,9 @@ struct PilotDetails: Codable, Equatable, Sendable {
     var elements: [PilotElement] = []
     var typed: PilotReadback?
     var typing: PilotTyping?
+    // Diagnostic hints for the local host, excluded from the SDK payload.
+    var fieldIssue: PilotFieldIssue?
+    var reduced: Bool?
     // Only a complete review without an editing surface may authorize
     // short OCR hints. Local matching is independent of publication.
     var allowHints = false

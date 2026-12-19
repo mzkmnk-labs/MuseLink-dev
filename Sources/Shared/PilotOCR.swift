@@ -7,7 +7,7 @@ import Vision
 /// fixed coordinates or accessibility-tree queries are used to choose a point.
 enum PilotOCR {
     static func read(_ jpeg: Data, refine: Bool = true) -> [PilotWord] {
-        guard !jpeg.isEmpty, jpeg.count <= 120 * 1024 else { return [] }
+        guard !jpeg.isEmpty, jpeg.count <= PilotFrame.maximumLocal else { return [] }
         let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
         let first = recognize(jpeg, in: whole)
         // The leading icon in a list is sometimes decoded as the first

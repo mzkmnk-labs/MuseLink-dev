@@ -87,9 +87,11 @@ Home stops the session. Use **Stop** in MuseLink or on its Live Activity when av
 | `P04` | Check the transfer folder. The helper never overwrites an existing pairing file. |
 | `P07` / `P12` | Approval expired or Bluetooth disconnected. Restart the helper if it exited. Select MG-mac again and watch the Mac. |
 | `P03` | Account verification failed. Check Muse sign-in and connectivity. No file was created. |
+| `U63` then `U23` before the first `U07` | The app opened but no screen was shared. Check the preceding code in **Activity → Copy latest session**. Handle any system prompt (`U86`), app alert (`U87`) or secure field (`U88`) yourself. For `U89`–`U91`, check the keyboard, portrait orientation and screen stability. |
 | `U28` | The app looked unchanged after input. Check the page and any row actions before continuing. A horizontal swipe can act on a list item even when there is no visible change. Do not repeat the gesture automatically. |
 | `U51` or `U65` / `M42` | Time ran short or iOS ended background execution. Check the app first. Earlier steps may have run. For a new request, ask only for the remaining steps. A clear sequence of tab names in one app can use a single call. |
 | A search field moves or the tap is still pending | If Muse sees `refresh_once`, it should read the screen once. If it sees `input_pending`, it should collect the result with `phone.screen`. Do not repeat the tap. Check for a prompt covering the field. |
+| Text was not verified | `U77` means the field passed the readiness check. `U74` confirms a local match. For `U79`, `U80` or `U93`–`U96`, check the keyboard and field. For `U29`, `U75` or `U76`, check what was actually entered before doing anything else. |
 | The latest session ends with `U81` and `U44` | Muse lost foreground before any app request. **Activity → Copy earlier app attempt** selects the most recent earlier session with an app request or frame, if available. |
 | Muse does not open or stops after one screen | Open Muse first and prepare a draft. Reopen the Runner and send immediately when Muse appears. Check **Activity → Copy latest session**. |
 

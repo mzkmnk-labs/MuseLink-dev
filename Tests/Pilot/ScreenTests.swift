@@ -207,7 +207,7 @@ extension PilotTests {
         var index = PilotElementIndex()
         let items = index.elements([.init(role: .field, label: "Text field", center: spot, identity: 987654321)], app: "A")
         let typed = PilotReadback.compare(before: "Original", after: "OriginalInput", input: "Input")
-        let details = PilotDetails(elements: items, typed: typed, allowHints: true)
+        let details = PilotDetails(elements: items, typed: typed, fieldIssue: .ambiguous, reduced: true, allowHints: true)
         let data = try JSONEncoder().encode(details)
         expectEqual(try? JSONDecoder().decode(PilotDetails.self, from: data), details)
         let hints = ["Unshared", "••••", "123456", "a@b"].map { PilotWord(label: $0, center: spot) }
@@ -218,6 +218,7 @@ extension PilotTests {
             PilotReply.image(image).message(id: "test")["payload"] as? [String: Any] ?? [:]
         }
         let result = payload()
+        for key in ["fieldIssue", "reduced", "ambiguous"] { expect(result[key] == nil) }
         let element = (result["elements"] as? [[String: Any]])?.first ?? [:]
         expectEqual(Set(element.keys), ["id", "role", "label", "x", "y"])
         expectEqual(element["id"] as? Int, items.first?.id)
@@ -278,13 +279,20 @@ extension PilotTests {
         expect((payload()["next"] as? String)?.contains("phone.screen once") == true)
         image.refreshed = true
         expect(payload()["typing_status"] == nil && payload()["next"] == nil)
+        image.canType = true
+        image.details = .init(typing: .ready)
+        expectEqual(payload()["typing_status"] as? String, "ready")
+        expectEqual(payload()["input_performed"] as? Bool, false)
+        expectEqual(payload()["reason"] as? String, "screen_changed_before_input")
+        expect((payload()["next"] as? String)?.contains("Do not retap") == true)
+        image.canType = false
         image.beginPath()
         expect(payload()["typing_status"] == nil && payload()["next"] == nil)
         for reason: PilotTyping in [.noKeyboard, .unavailable] {
             image.details = .init(typing: reason)
             expect((payload()["next"] as? String)?.contains("Do not type or retap") == true)
         }
-        for failure: PilotReply.InputFailure in [.field, .stale, .timeout, .unknown, .stopped] {
+        for failure: PilotReply.InputFailure in [.screen, .field, .stale, .timeout, .unknown, .stopped] {
             let reply = PilotReply.interrupted(failure).message(id: "terminal")
             expectEqual(reply["ok"] as? Bool, false)
             expect(reply["payload"] == nil)

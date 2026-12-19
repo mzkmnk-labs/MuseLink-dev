@@ -27,7 +27,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: dev.muselink.lab.chat
   Writer:
     templates: [LabApp]
-    sources: [Writer.swift]
+    sources: [Writer.swift, DenseImage.swift]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.muselink.lab.writer

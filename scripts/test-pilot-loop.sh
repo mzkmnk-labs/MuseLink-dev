@@ -4,7 +4,7 @@
 set -euo pipefail
 : "${MUSELINK_TEST_SIMULATOR:?Set the UDID of an already running MuseLink Simulator}"
 if [[ $# -lt 1 || ! -d "$1/linux/src/musegadget" ]]; then
-    echo "Usage: scripts/test-pilot-loop.sh /path/to/muse-gadget-sdk [--warm-fixtures] [--normal --stop --leave --no-tab --alert --secure --stale --tabs --cold-tabs --delayed-path --budget --handoff --from-muse --wrong-source --scroll --pages --row --decline --confirm --unchanged --recover-tabs --path-tabs --idle-image --roam --move --refresh-field --late-field --pending-field --roam-pages --page-cycle --roam-scroll --home --live-stop --many --no-field --chat-exit --roam-secure --elements --path --partial --danger --missing]" >&2
+    echo "Usage: scripts/test-pilot-loop.sh /path/to/muse-gadget-sdk [--warm-fixtures] [--normal --stop --leave --no-tab --alert --secure --stale --tabs --cold-tabs --delayed-path --budget --handoff --from-muse --wrong-source --scroll --pages --row --decline --confirm --unchanged --recover-tabs --path-tabs --idle-image --roam --move --refresh-field --late-field --pending-field --anonymous-field --renamed-field --dense-field --stale-field --button-field --duplicate-field --replaced-field --reused-field --no-keyboard --roam-pages --page-cycle --roam-scroll --home --live-stop --many --no-field --chat-exit --roam-secure --elements --path --partial --danger --missing]" >&2
     exit 2
 fi
 sdk="$(cd "$1/linux/src" && pwd -P)"
@@ -23,7 +23,7 @@ if [[ $# -eq 1 && "$1" == --live-stop ]]; then
     cp -R Live Models Tests/PilotLab/activity.yml "$out/"
 fi
 cp Sources/Progress/PilotLiveProgress.swift "$out/Host/"
-cp Runner/ScreenReview.swift "$out/"
+cp Runner/ScreenReview.swift Tests/Pilot/DenseImage.swift "$out/"
 cp Tests/PilotLab/{Board,Chat,Host,PilotTarget,Writer}.swift Tests/PilotLab/project.yml Runner/MusePilot.swift "$out/"
 cp Sources/Journal.swift Sources/Pilot/{PilotSession,PilotView,PilotWork,PilotProgress}.swift \
     Sources/Transport/{MuseNoise,MuseFraming,MuseChannel,LinkFailure,PilotControl,GadgetControl}.swift "$out/Host/"

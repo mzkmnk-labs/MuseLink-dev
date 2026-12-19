@@ -25,7 +25,9 @@ import UIKit
         try envelopes()
         try await pair()
         #if canImport(UIKit)
+        keyboardLayout()
         try await bitmaps()
+        denseImage()
         #endif
         finish("Screen-directed gestures, session isolation and loopback")
     }
@@ -450,16 +452,67 @@ import UIKit
         try app.send(.perform(frame, .tap(spot)))
         let step = try await peer.next(until: .now + .seconds(3))
         expectEqual(step, .perform(frame, .tap(spot)))
-        let replacement = PilotPacket.refreshed(frame, image, nearInput: true, words: [row])
+        let replacement = PilotPacket.refreshed(frame, image, nearInput: true, words: [row],
+                                                details: .init(typing: .ready, reduced: true))
         try peer.send(replacement)
         let received = try await app.next(until: .now + .seconds(3))
         expectEqual(received, replacement)
+        let events: [PilotPacket] = [
+            .activating, .appReady, .dispatching, .inputReturned, .blocked(.systemAlert), .blocked(.appAlert), .blocked(.secureField),
+            .blocked(.keyboardMask), .blocked(.image), .blocked(.unstable), .fieldRejected(.missing),
+            .fieldRejected(.ambiguous), .fieldRejected(.changed), .fieldRejected(.expired)
+        ]
+        for event in events {
+            try peer.send(event)
+            let received = try await app.next(until: .now + .seconds(3))
+            expectEqual(received, event)
+        }
         do { _ = try await peer.next(until: .now + .milliseconds(75)); expect(false) }
         catch TapFault.timeout { expect(true) }
         expect(peer.closed)
     }
 
     #if canImport(UIKit)
+    static func keyboardLayout() {
+        let window = CGRect(x: 0, y: 20, width: 400, height: 800)
+        let panel = CGRect(x: 0, y: 428, width: 400, height: 392)
+        let other = CGRect(x: 0, y: 508, width: 400, height: 312)
+        let hardware = CGRect(x: 0, y: 820, width: 400, height: 300)
+        expectEqual(PilotKeyboard.layout([], in: window), .hidden)
+        expectEqual(PilotKeyboard.layout([hardware], in: window), .visible(1))
+        expectEqual(PilotKeyboard.layout([hardware, panel, other], in: window), .visible(0.5))
+        expectEqual(PilotKeyboard.layout([other, panel, hardware], in: window), .visible(0.5))
+        expectEqual(PilotKeyboard.layout([panel], in: .zero), .invalid)
+        for bad: CGRect in [.zero, .null, .infinite, window, CGRect(x: 0, y: CGFloat.nan, width: 30, height: 20)] {
+            expectEqual(PilotKeyboard.layout([panel, bad], in: window), .invalid)
+        }
+    }
+
+    /// A deterministic, high-detail fixture that cannot fit the wire at
+    /// the normal resolution. Never store either version of the image.
+    @MainActor static func denseImage() {
+        var dense = DenseImage()
+        let width = dense.width
+        func capture() -> PilotFrame? { PilotFrame(dense.image, keyboardTop: 0.69) }
+        guard let first = capture() else { expect(false); return }
+        expect(first.reduced && first.jpeg.count <= PilotFrame.maximum)
+        expect(first.reviewJPEG.count > PilotFrame.maximum && first.reviewJPEG.count <= PilotFrame.maximumLocal)
+        expectEqual(UIImage(data: first.reviewJPEG)?.size.width, 630)
+        expect((UIImage(data: first.jpeg)?.size.width ?? 0) >= 378)
+        expectEqual(first.size, CGSize(width: width, height: dense.height))
+        for row in [10, 1120, 1340] {
+            for i in row * width..<(row + 8) * width { dense.bytes[i] = 0 }
+        }
+        guard let hidden = capture() else { expect(false); return }
+        expect(first.jpeg == hidden.jpeg && first.reviewJPEG == hidden.reviewJPEG)
+        expect(first.matches(hidden))
+        for y in 580..<630 {
+            for x in 380..<438 { dense.bytes[y * width + x] = 0 }
+        }
+        guard let altered = capture() else { expect(false); return }
+        expect(first.changes(from: altered, around: spot)?.nearInput == true)
+    }
+
     @MainActor static func bitmaps() async throws {
         func frame(_ point: PilotPoint? = nil, landscape: Bool = false, tabs: Bool = false,
                    square: CGFloat = 20, keyboard: CGFloat? = nil) -> PilotFrame? {
@@ -479,6 +532,7 @@ import UIKit
             return PilotFrame(input, tabBar: tabs, keyboardTop: keyboard)
         }
         guard let base = frame(), let altered = frame(spot) else { expect(false); return }
+        expect(!base.reduced && base.reviewJPEG == base.jpeg)
         expect(frame(landscape: true) == nil)
         expect(frame(keyboard: .nan) == nil)
         expect(frame(keyboard: -0.1) == nil)

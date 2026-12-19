@@ -5,7 +5,7 @@ import UIKit
 /// A value, raw identifier or the tree itself must never leave the Runner.
 @MainActor struct ScreenReview {
     private(set) var samples: [PilotElementIndex.Sample] = []
-    private(set) var protected = false
+    private(set) var block: PilotBlock?
     private(set) var reliable = false
     private(set) var ownerRequired = false
     private(set) var containsField = false
@@ -40,18 +40,22 @@ import UIKit
               root.frame.origin == .zero else { return }
         reliable = true
         visit(root, inTabBar: false, depth: 0)
-        if !reliable || protected { samples.removeAll() }
+        if !reliable || block != nil { samples.removeAll() }
     }
 
     private mutating func visit(_ node: any XCUIElementSnapshot, inTabBar: Bool, depth: Int) {
-        guard reliable, !protected else { return }
+        guard reliable, block == nil else { return }
         visited += 1
         guard visited <= 900, depth < 42, .now < limit else { reliable = false; return }
         let type = node.elementType
         switch type {
-        case .alert, .secureTextField: protected = true; return
+        case .alert: block = .appAlert; return
+        case .secureTextField: block = .secureField; return
         case .keyboard, .key:
             containsField = true
+            // A keyboard that appeared after capture must not leak through
+            // a mask based on an earlier query. Do not inspect its children.
+            if node.frame.intersects(visible) && !node.frame.isEmpty { block = .keyboardMask }
             return
         case .textField, .searchField, .textView:
             containsField = true
@@ -90,7 +94,7 @@ import UIKit
         if [.textField, .searchField, .textView].contains(type) { return }
         for child in node.children {
             visit(child, inTabBar: tabs, depth: depth + 1)
-            if !reliable || protected { break }
+            if !reliable || block != nil { break }
         }
     }
 

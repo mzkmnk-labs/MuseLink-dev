@@ -23,6 +23,7 @@ With the dedicated Simulator and SDK environment from the contributor guide, run
 ```sh
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --elements --path --path-tabs --partial --danger
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --refresh-field --late-field --pending-field
+bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --dense-field --anonymous-field --renamed-field --stale-field --button-field --duplicate-field --replaced-field --reused-field --no-keyboard
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --roam --move --roam-scroll --roam-pages --many
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --page-cycle --pages --row
 bash scripts/test-pilot-loop.sh "$SDK" --alert --secure --no-field --wrong-source --stop
@@ -30,7 +31,7 @@ bash scripts/test-pilot-loop.sh "$SDK" --alert --secure --no-field --wrong-sourc
 bash scripts/test-pilot-loop.sh "$SDK" --delayed-path --budget
 ```
 
-The lab substitutes its own chat and target apps. A successful path records one `U10` and `U48` per executed step while only the first and last `U12` are shared. The Japanese tab path checks three screens locally and shares two. Selecting Delete by coordinates, element number or path must always end with `U69` and zero commits. A matched field records `U74`. Inspect failed stage codes before changing tests. Do not relax privacy assertions or extend grants to hide failures.
+The lab substitutes its own chat and target apps. A successful path records one `U10`, `U99` and `U48` per executed step while only the first and last `U12` are shared. The Japanese tab path checks three screens locally and shares two. Selecting Delete by coordinates, element number or path must always end with `U69` and zero commits. A matched field records `U74`. Inspect failed stage codes before changing tests. Do not relax privacy assertions or extend grants to hide failures.
 
 For an interactive check of the widget, see the `--live-stop` scenario in [PilotLab](../../../CONTRIBUTING.md#pilotlab). This scenario expects `U14` from the displayed Stop button with no input commitments.
 

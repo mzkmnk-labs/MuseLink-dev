@@ -313,9 +313,10 @@ import Foundation
                 try await send(channel.reportPilot(reply, for: id), on: ws)
                 switch reply {
                 case .image: try emit(.pilotSent, to: report)
+                case .inputPending: try emit(.pilotPendingSent, to: report)
                 case .ownerRequired, .timeLimit, .finished, .interrupted: return
                 case .refused: try emit(.refused, to: report)
-                case .chooseApp, .inputPending: break
+                case .chooseApp: break
                 }
             }
         }

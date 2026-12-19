@@ -128,7 +128,7 @@ async def verify(client, scenario, ending):
 async def main(client):
     for name, marks in {
         "ordered": "M00 U12 U12 M51",
-        "pending": "M00",
+        "pending": "M00 U97",
         "cancel": "M00",
         "routed-drop": "M33",
         "live-drop": "M00 U12 U12 M33",

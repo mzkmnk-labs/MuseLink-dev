@@ -9,17 +9,39 @@ import SwiftUI
     @State private var text = ""
     @State private var count = 0
     @State private var moving = false
+    @State private var changed = false
     @FocusState private var editing: Bool
     private let mode = try? String(contentsOf:
         FileManager.default.temporaryDirectory.appendingPathComponent("pilot-test-case"), encoding: .utf8)
+
+    private var deferred: Bool {
+        switch mode {
+        case "--late-field", "--anonymous-field", "--renamed-field", "--no-keyboard", "--replaced-field", "--reused-field": true
+        default: false
+        }
+    }
+
+    private var lowered: Bool {
+        if deferred { return !moving }
+        return !editing && ["--move", "--refresh-field", "--pending-field", "--dense-field", "--stale-field"].contains(mode)
+    }
 
     var body: some Scene {
         WindowGroup {
             VStack(spacing: 22) {
                 Text("WRITER LAB").font(.caption.bold()).tracking(4).foregroundStyle(.teal)
-                if mode == "--late-field" {
-                    DeferredSearch(text: $text, moving: $moving)
-                        .frame(height: 52)
+                if deferred {
+                    if mode == "--replaced-field", moving {
+                        TextField("Different field", text: $text)
+                            .accessibilityIdentifier("lab-private-replacement")
+                            .focused($editing).onAppear { editing = true }
+                            .frame(height: 52)
+                    } else {
+                        DeferredSearch(text: $text, moving: $moving, mode: mode)
+                            // Only this case replaces the instance and reuses its accessibility identifier.
+                            .id(mode == "--reused-field" && moving)
+                            .frame(height: 52)
+                    }
                     Text(text == "東京駅" ? "STATION" : moving ? "WAIT" : "READY").font(.title.bold())
                 } else if mode == "--many" {
                     Text("STEP \(count)").font(.largeTitle.bold())
@@ -37,8 +59,28 @@ import SwiftUI
                         .padding(.vertical, 16)
                         .background(.white, in: .rect(cornerRadius: 16))
                         .overlay(RoundedRectangle(cornerRadius: 16).stroke(editing ? .teal : .gray, lineWidth: 2))
-                    if mode == "--refresh-field" || mode == "--pending-field", text == "東京駅" {
-                        Text("STATION").font(.title.bold())
+                    if mode == "--button-field" {
+                        Button("Edit") { editing = true }.buttonStyle(.borderedProminent)
+                    } else if mode == "--duplicate-field" {
+                        TextField("OTHER", text: .constant(""))
+                            .accessibilityIdentifier("lab-private-writer")
+                            .textFieldStyle(.roundedBorder)
+                    } else if text == "東京駅" {
+                        Text("STATION").font(.title.bold()).padding(8).background(.white)
+                    } else if mode == "--stale-field", editing {
+                        Text(changed ? "REVIEW" : "EDITING").font(.title.bold())
+                            .frame(maxWidth: .infinity, minHeight: 60)
+                            .background(changed ? Color.orange : Color.white)
+                            .task {
+                                let flag = FileManager.default.temporaryDirectory.appendingPathComponent("change-screen")
+                                for _ in 0..<200 {
+                                    do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+                                    if FileManager.default.fileExists(atPath: flag.path) {
+                                        changed = true
+                                        return
+                                    }
+                                }
+                            }
                     } else if text.hasPrefix("東京"), text.count == 5, text.suffix(3).allSatisfy(\.isNumber) {
                         Text("TOKYO").font(.title.bold()).foregroundStyle(.teal)
                         Text(String(text.suffix(3))).font(.system(size: 34, weight: .bold, design: .monospaced))
@@ -49,13 +91,21 @@ import SwiftUI
                 Text("Simulator only · No saving or sending").font(.footnote).foregroundStyle(.secondary)
                 Spacer()
             }
-            .padding(.top, ((mode == "--move" || mode == "--refresh-field" || mode == "--pending-field") && !editing) ||
-                     (mode == "--late-field" && !moving) ? 300 : 90).padding(.horizontal, 28)
+            .padding(.top, lowered ? 300 : 90)
+            .padding(.horizontal, 28)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(red: 0.93, green: 0.98, blue: 0.97))
+            .background {
+                if mode == "--dense-field" {
+                    Image(uiImage: Self.texture).resizable().interpolation(.none).ignoresSafeArea()
+                } else {
+                    Color(red: 0.93, green: 0.98, blue: 0.97).ignoresSafeArea()
+                }
+            }
             .preferredColorScheme(.light)
         }
     }
+
+    private static let texture = DenseImage().image
 }
 
 /// Simulate a search sheet whose field moves first. The keyboard appears
@@ -63,13 +113,18 @@ import SwiftUI
 private struct DeferredSearch: UIViewRepresentable {
     @Binding var text: String
     @Binding var moving: Bool
+    let mode: String?
 
     func makeUIView(context: Context) -> UISearchTextField {
         let field = UISearchTextField()
         field.placeholder = "INPUT"
-        field.accessibilityIdentifier = "lab-deferred-search"
+        if mode != "--anonymous-field" { field.accessibilityIdentifier = "lab-private-deferred" }
         field.delegate = context.coordinator
         field.addTarget(context.coordinator, action: #selector(Coordinator.changed), for: .editingChanged)
+        if mode == "--reused-field", moving {
+            context.coordinator.ready = true
+            Task { @MainActor [weak field] in field?.becomeFirstResponder() }
+        }
         return field
     }
 
@@ -88,12 +143,16 @@ private struct DeferredSearch: UIViewRepresentable {
             if ready { return true }
             guard !parent.moving else { return false }
             parent.moving = true
+            if ["--replaced-field", "--reused-field", "--no-keyboard"].contains(parent.mode) { return false }
             Task { [weak textField] in
                 let flag = FileManager.default.temporaryDirectory.appendingPathComponent("show-keyboard")
                 for _ in 0..<200 {
                     do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
                     if FileManager.default.fileExists(atPath: flag.path) {
                         ready = true
+                        if parent.mode == "--renamed-field" {
+                            textField?.accessibilityIdentifier = "lab-private-renamed"
+                        }
                         textField?.becomeFirstResponder()
                         break
                     }

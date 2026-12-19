@@ -149,6 +149,7 @@ enum PilotReply {
     case interrupted(InputFailure), inputPending
 
     enum InputFailure: String {
+        case screen = "The screen could not be safely shared. Ask the owner to check the phone."
         case field = "The text field could not be verified."
         case stale = "The screen changed before the input."
         case timeout = "The Runner did not respond in time."
@@ -199,6 +200,10 @@ enum PilotReply {
             if current.refreshed {
                 payload["input_performed"] = false
                 payload["reason"] = "screen_changed_before_input"
+                if current.canType == true && current.details?.typing == .ready {
+                    payload["typing_status"] = PilotTyping.ready.rawValue
+                    payload["next"] = "No text was entered. Review the new image and field before deciding. Do not retap or retry automatically."
+                }
             } else if let changed = current.changed {
                 payload["input_performed"] = true
                 payload["screen_changed"] = changed

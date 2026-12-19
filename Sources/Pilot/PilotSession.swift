@@ -209,6 +209,7 @@ import UIKit
                 case .pilotOwnerRequired: return .ownerRequired
                 case .pilotTooLittleTime: return .timeLimit
                 case .pilotNoField: return .interrupted(.field)
+                case .pilotUnsafe: return .interrupted(.screen)
                 case .pilotStale, .pilotSlow: return .interrupted(.stale)
                 case .pilotTimeout: return .interrupted(.timeout)
                 case .pilotUnknown: return .interrupted(.unknown)
@@ -324,7 +325,10 @@ import UIKit
         guard active, pendingEnd == nil else { return .refused }
         let reply: PilotReply
         if let pendingInput {
-            guard command == .screen else { return .inputPending }
+            guard command == .screen else {
+                log(.pilotPendingBlocked)
+                return .inputPending
+            }
             log(.pilotCollect)
             reply = try await collect(pendingInput)
         } else {
@@ -515,6 +519,7 @@ import UIKit
             packet = .perform(key, motion, expected: expected)
         default: log(.pilotInvalid); return .refused
         }
+        let couldType = current?.canType == true
         current = nil
         phase = .reading
         let received = try await exchange(packet, until: until)
@@ -527,6 +532,7 @@ import UIKit
                 guard PilotElement.allowed(metadata.elements) else { throw LinkFailure.stopped(.pilotLost) }
                 details = metadata
                 log(metadata.elements.isEmpty ? .pilotFallback : .pilotElements)
+                if let issue = metadata.fieldIssue { log(issue.mark) }
                 if let typing = metadata.typing {
                     switch typing {
                     case .ready: log(.pilotFieldReady)
@@ -543,18 +549,31 @@ import UIKit
             guard (didChange != nil) == inDoubt else { throw LinkFailure.stopped(.pilotLost) }
             (key, jpeg, changed, refreshed, words) = (id, bytes, didChange, false, found)
         case .refreshed(let id, let bytes, let nearby, let found, let metadata):
-            guard case .perform = packet, !inDoubt else { throw LinkFailure.stopped(.pilotLost) }
+            guard case .perform(_, let motion, _) = packet, !inDoubt else { throw LinkFailure.stopped(.pilotLost) }
+            log(nearby ? .pilotRefreshNear : .pilotRefreshGlobal)
+            if roaming { canType = false }
             if let metadata {
-                guard PilotElement.allowed(metadata.elements), metadata.typed == nil,
-                      metadata.typing == nil, !metadata.allowHints else { throw LinkFailure.stopped(.pilotLost) }
+                guard PilotElement.allowed(metadata.elements), metadata.typed == nil, !metadata.allowHints
+                else { throw LinkFailure.stopped(.pilotLost) }
+                if let typing = metadata.typing {
+                    guard case .type = motion, roaming, couldType, typing == .ready, metadata.fieldIssue == nil
+                    else { throw LinkFailure.stopped(.pilotLost) }
+                    canType = true
+                    log(.pilotFieldReady)
+                }
+                if let issue = metadata.fieldIssue { log(issue.mark) }
                 details = metadata
             }
-            if roaming { canType = false }
-            log(nearby ? .pilotRefreshNear : .pilotRefreshGlobal)
             (key, jpeg, changed, refreshed, words) = (id, bytes, nil, true, found)
         case .appUnavailable: throw LinkFailure.stopped(.pilotAppUnavailable)
         case .ownerRequired: throw LinkFailure.stopped(.pilotOwnerRequired)
         case .noField: throw LinkFailure.stopped(.pilotNoField)
+        case .fieldRejected(let issue):
+            log(issue.mark)
+            throw LinkFailure.stopped(.pilotNoField)
+        case .blocked(let block):
+            log(block.mark)
+            throw LinkFailure.stopped(.pilotUnsafe)
         case .unsafeScreen: throw LinkFailure.stopped(.pilotUnsafe)
         case .changedScreen: throw LinkFailure.stopped(.pilotStale)
         case .leftApp: throw LinkFailure.stopped(.pilotFocusLost)
@@ -566,6 +585,7 @@ import UIKit
         guard key.count == 12, jpeg.count <= PilotFrame.maximum, UIImage(data: jpeg) != nil else {
             throw LinkFailure.stopped(.pilotLost)
         }
+        if details?.reduced == true { log(.pilotReduced) }
         inDoubt = false
         if frameCount == 0 { log(.pilotDirect) }
         frameCount += 1
@@ -645,6 +665,12 @@ import UIKit
             next = try await wire.next(until: end)
         }
         if case .open = packet {
+            // Separate wire/preflight delays from XCTest activation, using
+            // the same deadline for the whole operation.
+            if next == .activating {
+                log(.pilotActivating)
+                next = try await wire.next(until: end)
+            }
             guard next == .appReady else {
                 if next == .appUnavailable || next == .leftApp || next == .expired { return next }
                 throw LinkFailure.stopped(.pilotLost)
@@ -670,6 +696,13 @@ import UIKit
             // The next screenshot still has its own bounded read window.
             let returnedBy = pendingInput == nil ? end : deadline - .seconds(2)
             next = try await wire.next(until: returnedBy)
+            // A commit still has local safety checks before XCTest. Never
+            // use this diagnostic to infer success or authorize a retry.
+            if next == .dispatching {
+                log(.pilotDispatching)
+                next = try await wire.next(until: returnedBy)
+            }
+            if case .blocked = next { return next }
             guard next == .inputReturned else {
                 throw LinkFailure.stopped(next == .leftApp ? .pilotFocusLost : .pilotLost)
             }
@@ -766,5 +799,29 @@ import UIKit
         stop()
         presentation?.dismiss(animated: true)
         dismissed()
+    }
+}
+
+private extension PilotBlock {
+    var mark: Mark {
+        switch self {
+        case .systemAlert: .pilotSystemAlert
+        case .appAlert: .pilotAppAlert
+        case .secureField: .pilotSecureField
+        case .keyboardMask: .pilotKeyboardMask
+        case .image: .pilotImageFailed
+        case .unstable: .pilotUnstable
+        }
+    }
+}
+
+private extension PilotFieldIssue {
+    var mark: Mark {
+        switch self {
+        case .missing: .pilotFieldMissing
+        case .ambiguous: .pilotFieldAmbiguous
+        case .changed: .pilotFieldChanged
+        case .expired: .pilotFieldExpired
+        }
     }
 }

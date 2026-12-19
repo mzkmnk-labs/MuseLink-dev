@@ -295,14 +295,24 @@ struct PilotGrant {
     }
 }
 
+/// Local classifications only. Never attach a system error, element or value.
+enum PilotBlock: String, Codable, Error {
+    case systemAlert, appAlert, secureField, keyboardMask, image, unstable
+}
+
+enum PilotFieldIssue: String, Codable, Error {
+    case missing, ambiguous, changed, expired
+}
+
 enum PilotPacket: Codable, Equatable {
     // A v1 runner always foregrounds MuseLink. Refuse it before sharing.
     case ready, directReady, select(PilotTarget, PilotReading), capture
     case captureFromMuse, wrongSource
-    case automatic, showMuse, museReady, open(String?, String), appReady, appUnavailable, noField
+    case automatic, showMuse, museReady, open(String?, String), activating, appReady, appUnavailable, noField
     case preview(String, Data, changed: Bool?, words: [PilotWord]?, canType: Bool? = nil, details: PilotDetails? = nil)
     case refreshed(String, Data, nearInput: Bool, words: [PilotWord]?, details: PilotDetails? = nil)
     case perform(String, PilotMotion, expected: PilotElement? = nil)
+    case blocked(PilotBlock), fieldRejected(PilotFieldIssue), dispatching
     case ownerRequired
     case prepared, commit, inputReturned, cancel, unsafeScreen, changedScreen, leftApp, expired
 }

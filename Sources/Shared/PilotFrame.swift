@@ -1,15 +1,47 @@
 import UIKit
 
+/// Mask everything below the highest keyboard surface, including the
+/// suggestion bar. An offscreen hardware-keyboard placeholder must never
+/// hide a second, onscreen keyboard from this check.
+enum PilotKeyboard: Equatable {
+    case hidden, visible(CGFloat), invalid
+
+    var top: CGFloat? {
+        if case .visible(let top) = self { return top }
+        return nil
+    }
+
+    static func layout(_ frames: [CGRect], in window: CGRect) -> Self {
+        guard !frames.isEmpty else { return .hidden }
+        guard !window.isEmpty, !window.isInfinite, window.height.isFinite else { return .invalid }
+        var edge: CGFloat = 1
+        for frame in frames {
+            guard !frame.isEmpty, !frame.isInfinite, frame.minY.isFinite, frame.maxY.isFinite else { return .invalid }
+            if frame.minY >= window.maxY { continue }
+            let top = (frame.minY - window.minY - 8) / window.height
+            guard (0.1...1).contains(top) else { return .invalid }
+            edge = min(edge, top)
+        }
+        return .visible(edge)
+    }
+}
+
 /// Captured while the selected app is foreground. iOS can composite overlays
 /// on top, so mask the status and home regions before OCR or transmission.
 struct PilotFrame {
     static let maximum = 120 * 1024
+    static let maximumLocal = 2 * 1024 * 1024
     static let topMask: CGFloat = 0.069
     // Floating tab captions sit at ~95.5% on iPhone 16. Keep them visible
     // when the app has a tab bar, while still covering the home indicator.
     static let bottomMask: CGFloat = 0.047
     static let tabMask: CGFloat = 0.026
     let jpeg: Data
+    // A dense image may need a smaller copy for the wire. Keep the
+    // original masked detail for local OCR and input review only.
+    private let fullSizeJPEG: Data?
+    var reviewJPEG: Data { fullSizeJPEG ?? jpeg }
+    var reduced: Bool { fullSizeJPEG != nil }
     let size: CGSize
     let keyboardTop: CGFloat?
     let visibleBottom: CGFloat
@@ -45,10 +77,31 @@ struct PilotFrame {
         guard let bytes = context.data else { return nil }
         grid = Array(UnsafeBufferPointer(start: bytes.assumingMemoryBound(to: UInt8.self),
                                          count: Self.columns * Self.rows * 4))
+        var originalJPEG: Data?
         for quality in [0.82, 0.63, 0.44, 0.30] {
-            if let data = clean.jpegData(compressionQuality: quality), data.count <= Self.maximum {
+            guard let data = clean.jpegData(compressionQuality: quality) else { continue }
+            if data.count <= Self.maximum {
                 jpeg = data
+                fullSizeJPEG = nil
                 return
+            }
+            if originalJPEG == nil, data.count <= Self.maximumLocal { originalJPEG = data }
+        }
+        // Dense maps and photos can exceed the wire limit even at the
+        // lowest normal quality. Resize only the masked image. The safety
+        // grid, screen coordinates and local review remain full size.
+        guard let originalJPEG else { return nil }
+        for width: CGFloat in [504, 378] {
+            let small = CGSize(width: width, height: (width * output.height / output.width).rounded())
+            let scaled = UIGraphicsImageRenderer(size: small, format: format).image { _ in
+                clean.draw(in: CGRect(origin: .zero, size: small))
+            }
+            for quality in [0.56, 0.32] {
+                if let data = scaled.jpegData(compressionQuality: quality), data.count <= Self.maximum {
+                    jpeg = data
+                    fullSizeJPEG = originalJPEG
+                    return
+                }
             }
         }
         return nil

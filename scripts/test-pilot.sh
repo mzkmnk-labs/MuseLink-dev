@@ -18,7 +18,7 @@ elif [[ $# == 1 && $1 == --simulator ]]; then
     python3 -B Tests/Pilot/simulator.py
     xcrun --sdk iphonesimulator swiftc -swift-version 6 -warnings-as-errors \
         -target "$(uname -m)-apple-ios27.0-simulator" "${sources[@]}" \
-        Sources/Shared/{PilotOCR,PilotFrame}.swift -o "$out/pilot-tests"
+        Sources/Shared/{PilotOCR,PilotFrame}.swift Tests/Pilot/DenseImage.swift -o "$out/pilot-tests"
     xcrun simctl spawn "$MUSELINK_TEST_SIMULATOR" "$out/pilot-tests"
 else
     echo 'Usage: scripts/test-pilot.sh [--simulator]' >&2
