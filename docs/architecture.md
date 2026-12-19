@@ -65,7 +65,7 @@ Each image includes two estimates at the time of the response. `remaining_second
 
 iOS can grant continued processing or provide only a short background allowance. In the latter case MuseMouse budgets at most 26 seconds of background time, also respecting the current system estimate. It never requests location or plays silent audio to stay alive. Socket pings check liveness during a session. Only initial connection recovery has bounded retries. The Runner never restarts automatically.
 
-The custom Live Activity can be disabled by iOS or omitted during signing. Its countdown uses the shorter background estimate when available. It yields to the system's cancellable progress display when iOS grants continued processing. Stop applies only to its own session. Expiry, suspension or force-quit can delay display cleanup. Go Home to leave the target app and stop.
+The custom Live Activity can be disabled by iOS or omitted during signing. The app, Live Activity and system progress display share a projection of the original deadline. A shorter background estimate limits the countdown even after a foreground return. This display never grants or extends control. Waiting currently covers the initial request. The post-request wait is exercised only in fixtures. It yields to the system's cancellable progress display when iOS grants continued processing. Stop applies only to its own session. Expiry, suspension or force-quit can delay display cleanup. Go Home to leave the target app and stop.
 
 ## Privacy boundaries
 

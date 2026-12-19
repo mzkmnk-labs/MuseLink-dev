@@ -1,4 +1,3 @@
-"%@ · Up to %llds left" = "%@ · Up to %llds left";
 "A secure connection to Muse couldn’t be established. No screen was shared. Check the session log." = "A secure connection to Muse couldn’t be established. No screen was shared. Check the session log.";
 "About" = "About";
 "Action requested" = "Action requested";
@@ -12,7 +11,6 @@
 "App" = "App";
 "Ask Muse" = "Ask Muse";
 "Ask in Muse" = "Ask in Muse";
-"Asking Muse to wake up" = "Asking Muse to wake up";
 "Background time checked" = "Background time checked";
 "Blocked another action while waiting" = "Blocked another action while waiting";
 "Calculator" = "Calculator";
@@ -20,10 +18,7 @@
 "Check gadget permissions and pairing in Muse." = "Check gadget permissions and pairing in Muse.";
 "Check the Muse gadget pairing in MuseMouse." = "Check the Muse gadget pairing in MuseMouse.";
 "Check the last action before trying again" = "Check the last action before trying again";
-"Checking the connection" = "Checking the connection";
-"Checking the input" = "Checking the input";
 "Checking the pending action" = "Checking the pending action";
-"Checking the screen" = "Checking the screen";
 "Choose a mode" = "Choose a mode";
 "Choose the JSON file created by the Mac pairing tool. Make sure it has finished downloading." = "Choose the JSON file created by the Mac pairing tool. Make sure it has finished downloading.";
 "Clear activity" = "Clear activity";
@@ -54,6 +49,7 @@
 "During this session, Muse can see the apps it opens, tap, swipe and type." = "During this session, Muse can see the apps it opens, tap, swipe and type.";
 "Each time you open MusePilot-Runner, Muse can open apps, see their screens and text, tap, swipe and type for up to three minutes. Actions take effect immediately. Stay with your phone. Go Home to stop." = "Each time you open MusePilot-Runner, Muse can open apps, see their screens and text, tap, swipe and type for up to three minutes. Actions take effect immediately. Stay with your phone. Go Home to stop.";
 "Enable automatic sessions" = "Enable automatic sessions";
+"Ends by %@" = "Ends by %@";
 "Forget pairing" = "Forget pairing";
 "Forget pairing?" = "Forget pairing?";
 "Full setup guide" = "Full setup guide";
@@ -98,8 +94,6 @@
 "Muse wasn’t confirmed in front. No screen was shared. Stay in Muse after sending your next request." = "Muse wasn’t confirmed in front. No screen was shared. Stay in Muse after sending your next request.";
 "Muse will see screens and recognized text from this app. It can tap and swipe immediately. Watch the screen and go Home to stop." = "Muse will see screens and recognized text from this app. It can tap and swipe immediately. Watch the screen and go Home to stop.";
 "Muse" = "Muse";
-"MuseMouse · %lld screen checks" = "MuseMouse · %lld screen checks";
-"MuseMouse · Session time" = "MuseMouse · Session time";
 "MuseMouse" = "MuseMouse";
 "Navigation sequence paused" = "Navigation sequence paused";
 "Navigation sequence started" = "Navigation sequence started";
@@ -119,9 +113,8 @@
 "Open MusePilot-Runner and choose On this device. You can test a screen action without pairing or sending images to Muse." = "Open MusePilot-Runner and choose On this device. You can test a screen action without pairing or sending images to Muse.";
 "Open MusePilot-Runner to choose an app and start a session." = "Open MusePilot-Runner to choose an app and start a session.";
 "Open source licenses" = "Open source licenses";
-"Opening Muse" = "Opening Muse";
 "Opening an app" = "Opening an app";
-"Opening the selected app" = "Opening the selected app";
+"Out of time" = "Out of time";
 "Pair again to connect" = "Pair again to connect";
 "Pair on a Mac" = "Pair on a Mac";
 "Paired with Muse" = "Paired with Muse";
@@ -130,7 +123,6 @@
 "Pairing removed" = "Pairing removed";
 "Pairing saved" = "Pairing saved";
 "Pairing" = "Pairing";
-"Preparing the connection" = "Preparing the connection";
 "Previous session interrupted" = "Previous session interrupted";
 "Recent events" = "Recent events";
 "Reconnecting to Muse" = "Reconnecting to Muse";
@@ -165,7 +157,6 @@
 "Session" = "Session";
 "Sessions" = "Sessions";
 "Settings" = "Settings";
-"Sharing the screen" = "Sharing the screen";
 "Simulator · manual mode" = "Simulator · manual mode";
 "Source on GitHub" = "Source on GitHub";
 "Start a session" = "Start a session";
@@ -192,6 +183,7 @@
 "The app left the foreground. The next action was canceled." = "The app left the foreground. The next action was canceled.";
 "The label could not be read or matched more than once." = "The label could not be read or matched more than once.";
 "The last action could not be verified. Check the app before trying again." = "The last action could not be verified. Check the app before trying again.";
+"The previous session was interrupted. It won’t resume. Check the result before trying again." = "The previous session was interrupted. It won’t resume. Check the result before trying again.";
 "The screen changed after the action. Check the result in the app." = "The screen changed after the action. Check the result in the app.";
 "The screen changed before the next action, so it was canceled." = "The screen changed before the next action, so it was canceled.";
 "The session timed out." = "The session timed out.";
@@ -205,6 +197,7 @@
 "Typed text did not match" = "Typed text did not match";
 "Typed text verified" = "Typed text verified";
 "Unlock this iPhone and try again. Automatic sessions are off." = "Unlock this iPhone and try again. Automatic sessions are off.";
+"Up to" = "Up to";
 "Update MusePilot-Runner from your Mac and open it again." = "Update MusePilot-Runner from your Mac and open it again.";
 "Use my phone. Open the stopwatch in Clock. Check the screen and switch to timers. Stop when you see the timers. Don’t start anything." = "Use my phone. Open the stopwatch in Clock. Check the screen and switch to timers. Stop when you see the timers. Don’t start anything.";
 "Use → between labels or enter ↑ or ↓ to swipe. Screen recognition stays on this iPhone. Go Home to stop." = "Use → between labels or enter ↑ or ↓ to swipe. Screen recognition stays on this iPhone. Go Home to stop.";
@@ -213,17 +206,14 @@
 "Visible controls found" = "Visible controls found";
 "Wait before reconnecting" = "Wait before reconnecting";
 "Wait here for the connection. Screen sharing hasn’t started." = "Wait here for the connection. Screen sharing hasn’t started.";
-"Waiting for Muse to reconnect" = "Waiting for Muse to reconnect";
-"Waiting for Muse to request the screen" = "Waiting for Muse to request the screen";
-"Waiting for Muse" = "Waiting for Muse";
-"Waiting for a request" = "Waiting for a request";
 "Waiting for the action result" = "Waiting for the action result";
 "Waiting for the field or keyboard" = "Waiting for the field or keyboard";
-"Waiting for your request in Muse" = "Waiting for your request in Muse";
 "Waiting in Muse" = "Waiting in Muse";
+"Waiting" = "Waiting";
 "Watch the screen" = "Watch the screen";
 "Watch when %@ opens. Going Home or switching apps stops the session." = "Watch when %@ opens. Going Home or switching apps stops the session.";
 "When Muse opens, tell it what you want to do." = "When Muse opens, tell it what you want to do.";
+"Working" = "Working";
 "You left the active screen." = "You left the active screen.";
 "iOS ended background processing. Try a shorter request." = "iOS ended background processing. Try a shorter request.";
 "iOS ended background work" = "iOS ended background work";

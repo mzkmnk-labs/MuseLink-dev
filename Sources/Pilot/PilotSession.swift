@@ -71,7 +71,8 @@ import UIKit
     @Published private(set) var result: Mark?
     @Published private(set) var marker = ""
     @Published private(set) var count = 0
-    @Published private(set) var status = String(localized: "Checking the connection")
+    @Published private(set) var progress: PilotProgress
+    @Published private(set) var previousInterrupted = false
     @Published private(set) var hidden = false
     @Published private(set) var returned = false
     private(set) var outcome: PilotCommand.Outcome?
@@ -91,6 +92,7 @@ import UIKit
         } else {
             guard PilotFeatures.roaming, steps.isEmpty else { return nil }
         }
+        progress = PilotProgress(started: started)
         self.offer = offer
         self.target = target
         self.steps = instructions
@@ -121,8 +123,8 @@ import UIKit
 
     private func start() {
         guard active, worker == nil else { return }
-        journal.pilotStarted()
-        live.begin(started: started, deadline: deadline) { [weak self] in self?.stop() }
+        previousInterrupted = journal.pilotStarted()
+        live.begin(progress) { [weak self] in self?.stop() }
         log(remote ? .pilotRemote : .pilotLocal)
         if roaming { log(.pilotAutomatic) }
         timer = Task { [weak self, deadline] in
@@ -146,7 +148,7 @@ import UIKit
                 else { try pipe.send(.automatic) }
                 if self.remote { try await self.serve() }
                 else {
-                    self.beginWork()
+                    self.beginWork(.working)
                     try await self.runLocal()
                 }
             } catch { self.fail(error) }
@@ -155,15 +157,21 @@ import UIKit
 
     // Normally begin after registration. Only a rejected optional VM
     // wake can require the foreground handoff before registration.
-    private func showProgress(_ stage: PilotProgress.Stage) {
-        let remaining = UIApplication.shared.applicationState == .background ? work.timeLeft(before: deadline) : nil
-        live.update(stage, checks: frameCount, remaining: remaining)
-        work.update(stage, checks: frameCount)
+    private func showProgress(_ phase: PilotRequestLifecycle.Phase) {
+        var limit = deadline
+        if UIApplication.shared.applicationState == .background {
+            let now = ContinuousClock.now
+            limit = now + .seconds(work.timeLeft(before: deadline))
+        }
+        progress.update(phase, deadline: limit)
+        live.update(progress)
+        work.update(progress)
     }
 
-    private func beginWork(_ stage: PilotProgress.Stage = .waiting) {
-        live.update(stage, checks: frameCount)
-        work.begin(started: started, stage: stage) { [weak self] event in
+    private func beginWork(_ phase: PilotRequestLifecycle.Phase) {
+        progress.update(phase, deadline: deadline)
+        live.update(progress)
+        work.begin(progress) { [weak self] event in
             guard let self, self.phase != .ended else { return }
             switch event {
             case .pilotProcessing:
@@ -190,7 +198,6 @@ import UIKit
 
     private func serve() async throws {
         guard let record = PairingVault.load() else { throw LinkFailure.stopped(.noPairing) }
-        status = String(localized: "Connecting to Muse")
         let connection = GadgetSession(record: record, roaming: roaming, pilot: { [weak self] command in
             guard let self else { return .refused }
             do { return try await self.execute(command) }
@@ -225,27 +232,23 @@ import UIKit
                 }
                 self.log(mark)
                 self.log(.pilotOpenForConnection)
-                self.beginWork(.connecting)
+                self.beginWork(.working)
                 self.showMuse()
                 return
             case .live:
                 let alreadyOpening = self.roaming && self.openingMuse != nil
                 guard self.foreground || alreadyOpening else { self.stop(.pilotLeft); return }
                 if alreadyOpening { self.showProgress(.waiting) }
-                else { self.beginWork() }
+                else { self.beginWork(.waiting) }
                 self.phase = .waiting
-                self.status = String(localized: "Waiting for your request in Muse")
                 self.log(.pilotReady)
                 if self.roaming && !alreadyOpening { self.showMuse() }
                 return
             case .pilotSent:
                 self.sentFrames += 1
                 self.log(mark)
-                self.showProgress(.thinking)
+                self.showProgress(.working)
                 return
-            case .waking: self.status = String(localized: "Asking Muse to wake up")
-            case .wakeAccepted, .wakeHeld, .reconnecting: self.status = String(localized: "Waiting for Muse to reconnect")
-            case .handshake: self.status = String(localized: "Connecting to Muse")
             default: break
             }
             self.log(mark == .refused ? .pilotRejected : mark)
@@ -259,7 +262,6 @@ import UIKit
     // transition. A request arriving during activate() must not skip either.
     private func showMuse() {
         guard let wire, foreground, active, openingMuse == nil else { stop(.pilotLost); return }
-        status = String(localized: "Opening Muse")
         work.prepareGrace()
         openingMuse = Task { [weak self] in
             guard let self, self.active else { return }
@@ -430,7 +432,7 @@ import UIKit
             completed += 1
         }
         if reason != .complete { log(.pilotPathStopped) }
-        showProgress(.sending)
+        showProgress(.working)
         image.path = PilotPathResult(completed: completed, reason: reason)
         return .image(image)
     }
@@ -494,14 +496,13 @@ import UIKit
             if fromMuse { log(.pilotFromMuse) }
             currentApp = id
             log(.pilotOpen)
-            showProgress(.opening)
+            showProgress(.working)
             packet = .open(key, id)
         case .screen:
             packet = fromMuse ? .captureFromMuse : .capture
             if fromMuse { log(.pilotFromMuse) }
-            status = String(localized: "Opening the selected app")
             log(.pilotCapture)
-            showProgress(.reading)
+            showProgress(.working)
         case .act(let key, let motion):
             guard let last = current, last.frame == key, motion.valid else {
                 log(.pilotInvalid)
@@ -510,7 +511,7 @@ import UIKit
             guard .now < observed + .seconds(PilotBudget.frameWindow) else { throw LinkFailure.stopped(.pilotSlow) }
             if remote { log(.pilotDecision) }
             if case .tap = motion { log(expected == nil ? .pilotCoordinateTap : .pilotElementTap) }
-            showProgress(.checking)
+            showProgress(.working)
             if case .type = motion {
                 guard roaming else { log(.pilotInvalid); return .refused }
                 log(.pilotType)
@@ -597,7 +598,7 @@ import UIKit
             log(changed ? .pilotChanged : .pilotUnchanged)
         }
         log(.pilotFrame)
-        showProgress(remote && until == nil ? .sending : .reading)
+        showProgress(.working)
         phase = .thinking
         observed = .now
         watchForExit()
@@ -626,8 +627,10 @@ import UIKit
         watching = Task { [weak self, deadline] in
             do {
                 let message = try await wire.next(until: deadline)
-                if self?.pendingEnd != nil || self?.exchanging == true { return message }
-                self?.stop(message == .leftApp ? .pilotFocusLost : .pilotLost)
+                if self?.pendingEnd != nil { return message }
+                if let self, let reason = message.stopWhileWatching(exchanging: self.exchanging) {
+                    self.stop(reason)
+                }
                 return message
             } catch {
                 if self?.pendingEnd == nil && self?.exchanging != true {
@@ -696,7 +699,7 @@ import UIKit
             }
             activationPending = false
             log(.pilotAppReady)
-            showProgress(.reading)
+            showProgress(.working)
             next = try await receive(until: readBy)
         }
         if case .perform = packet, next == .prepared {
@@ -745,7 +748,7 @@ import UIKit
         guard pendingEnd == nil else { return }
         if direct {
             leftForTarget = true
-            showProgress(.reading)
+            showProgress(.working)
             return
         }
         guard !askingMuse else { return }
@@ -755,7 +758,7 @@ import UIKit
         log(.pilotHandoff)
         do {
             try work.requireTime()
-            showProgress(openingForConnection ? .connecting : .waiting)
+            showProgress(openingForConnection ? .working : .waiting)
         } catch { stop(.backgroundEnded) }
     }
 
@@ -811,6 +814,7 @@ import UIKit
 
     func stop(_ reason: Mark = .pilotStopped) {
         guard phase != .ended else { return }
+        let interruptedWait = phase == .waiting && reason.interruptsWait
         phase = .ended
         // XCTest can end the process on a failed activate() before the
         // Runner can report the reason. Record both the transport loss and
@@ -826,15 +830,15 @@ import UIKit
         log(reason)
         if lostOpening { log(.pilotAppUnavailable) }
         if inDoubt { log(.pilotUnknown) }
-        journal.pilotEnded()
+        journal.pilotEnded(interruptedWait: interruptedWait)
         session?.close()
         session = nil
         worker?.cancel()
         worker = nil
         timer?.cancel()
         timer = nil
-        let dismissing = live.finish()
-        work.finish(success: reason == .pilotDone || reason == .pilotEnd,
+        let dismissing = live.finish(expired: reason.outOfTime)
+        work.finish(success: reason == .pilotDone || reason == .pilotEnd, expired: reason.outOfTime,
                     dismissing: reason == .backgroundEnded ? nil : dismissing)
     }
 
