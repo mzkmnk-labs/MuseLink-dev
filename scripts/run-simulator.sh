@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 python3 -B Tests/Pilot/simulator.py
 dir="build/simulator/Build/Products/Release-iphonesimulator"
 python3 -B scripts/check-products.py "$dir"
-for product in MuseLink MusePilot-Runner; do
+for product in MuseMouse MusePilot-Runner; do
     xcrun simctl install "$MUSELINK_TEST_SIMULATOR" "$dir/$product.app"
 done
 xcrun simctl launch "$MUSELINK_TEST_SIMULATOR" dev.muselink.ios

@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-@main struct MuseLinkApp: App {
+@main struct MuseMouseApp: App {
     @StateObject private var model = LinkModel()
     @Environment(\.scenePhase) private var scenePhase
 
@@ -59,7 +59,7 @@ import UniformTypeIdentifiers
                   message: Text("Unlock this iPhone and try again. Automatic sessions are off."))
         case .startFailed:
             Alert(title: Text("Session unavailable"),
-                  message: Text("Open MusePilot-Runner again and keep MuseLink in front until the session starts."))
+                  message: Text("Open MusePilot-Runner again and keep MuseMouse in front until the session starts."))
         }
     }
 }

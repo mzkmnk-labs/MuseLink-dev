@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Only consent handoff and session results live here. No target image or
-/// cursor is presented by MuseLink, including in its app-switcher snapshot.
+/// cursor is presented by MuseMouse, including in its app-switcher snapshot.
 struct PilotView: View {
     @ObservedObject var pilot: PilotSession
     @State private var copied = false
@@ -139,14 +139,14 @@ struct PilotView: View {
         case .pilotUnsafe: return String(localized: "Keep the phone upright and the screen still. Check for permission prompts or password fields.")
         case .pilotStale: return String(localized: "The screen changed before the next action, so it was canceled.")
         case .pilotVersion: return String(localized: "Update MusePilot-Runner from your Mac and open it again.")
-        case .pilotReturnTimeout: return String(localized: "Return to MuseLink immediately after sending your request in Muse.")
+        case .pilotReturnTimeout: return String(localized: "Return to MuseMouse immediately after sending your request in Muse.")
         case .pilotWrongSource: return String(localized: "Muse wasn’t confirmed in front. No screen was shared. Stay in Muse after sending your next request.")
         case .pilotTooLittleTime: return String(localized: "Too little time was left to verify the next action. Try a shorter request.")
         case .pilotFocusLost: return String(localized: "The app left the foreground. The next action was canceled.")
         case .pilotLeft: return String(localized: "You left the active screen.")
         case .pilotNoMatch: return String(localized: "The label could not be read or matched more than once.")
         case .pilotOCRTimeout: return String(localized: "Text recognition timed out before the next action.")
-        case .pilotUnchanged: return String(localized: "No change was detected after the action. MuseLink stopped without retrying.")
+        case .pilotUnchanged: return String(localized: "No change was detected after the action. MuseMouse stopped without retrying.")
         case .pilotUnknown: return String(localized: "The last action could not be verified. Check the app before trying again.")
         case .backgroundEnded where pilot.remote && !pilot.hasFrame:
             if pilot.canStartFromMuse {
@@ -167,9 +167,9 @@ struct PilotView: View {
         case .invalidHandshake, .tlsFailure, .upgradeRejected:
             return String(localized: "A secure connection to Muse couldn’t be established. No screen was shared. Check the session log.")
         case .denied: return String(localized: "Check gadget permissions and pairing in Muse.")
-        case .noPairing, .unpaired, .tokenExpired: return String(localized: "Check the Muse gadget pairing in MuseLink.")
+        case .noPairing, .unpaired, .tokenExpired: return String(localized: "Check the Muse gadget pairing in MuseMouse.")
         case .pilotLost: return String(localized: "The Runner disconnected. Open MusePilot-Runner and try again.")
-        default: return String(localized: "See the session log in MuseLink for details.")
+        default: return String(localized: "See the session log in MuseMouse for details.")
         }
     }
 }

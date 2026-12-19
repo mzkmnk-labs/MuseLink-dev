@@ -1,12 +1,12 @@
-# Working on MuseLink
+# Working on MuseMouse
 
 This file applies to the whole repository. It is written for humans and coding agents. Read [README.md](README.md), the relevant part of [the architecture](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before changing behavior. Use the portable [verification skill](.agents/skills/muselink-verification/SKILL.md) for commands and expected evidence. It is plain Markdown and does not require an agent framework.
 
 ## Start with the user's path
 
-The owner opens MusePilot-Runner. After a one-time opt-in, MuseLink connects and opens Muse. The owner asks Muse to use their phone. Preserve that flow and the optional manual, local-only example. An ordinary app launch, file import, notification, activity or network request must never start a session.
+The owner opens MusePilot-Runner. After a one-time opt-in, MuseMouse connects and opens Muse. The owner asks Muse to use their phone. Preserve that flow and the optional manual, local-only example. An ordinary app launch, file import, notification, activity or network request must never start a session.
 
-- Use Swift 6, complete concurrency checking, iPhone portrait and the deployment target in `project-core.yml`. XcodeGen owns `MuseLink.xcodeproj`. Change `project-core.yml` for shared products or `project.yml` for the optional activity.
+- Use Swift 6, complete concurrency checking, iPhone portrait and the deployment target in `project-core.yml`. XcodeGen owns `MuseMouse.xcodeproj`. Change `project-core.yml` for shared products or `project.yml` for the optional activity.
 - Keep UIKit, ActivityKit and XCTest UI access on the appropriate actor. Keep user interaction responsive. The app, widget and test process have distinct lifetimes.
 - Place protocol-independent rules in `Sources/Shared`. The Runner independently checks every real input. Muse registration, account state and networking belong only to the host. The Mac helper handles one-time registration.
 - Keep the repository, comments and default documentation in English. Maintain the English and Japanese app and widget strings together. Translate user guides as `name.ja.md`. Update linked setup instructions alongside any changed command.

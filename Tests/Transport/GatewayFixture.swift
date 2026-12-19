@@ -1,4 +1,4 @@
-// Compiled as an isolated command-line client, never linked into MuseLink.
+// Compiled as an isolated command-line client, never linked into MuseMouse.
 // Replace only the two origins and Keychain. Authentication, all requests,
 // URLSession, redirect handling, Noise and registration are production code.
 import Foundation

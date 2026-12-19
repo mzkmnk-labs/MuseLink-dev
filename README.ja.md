@@ -1,6 +1,6 @@
 <img src="Resources/Assets.xcassets/LinkMark.imageset/LinkMark.png" width="84" alt="">
 
-# MuseLink
+# MuseMouse
 
 [English](README.md) · [初回セットアップ](docs/setup.ja.md) · [仕組み](docs/architecture.md) · [開発に参加する](CONTRIBUTING.md)
 
@@ -13,11 +13,11 @@
 ## 試し方
 
 1. 自分で操作を見守れるiOS 27以降のiPhoneと、Xcode 27、XcodeGenを用意します。
-2. [セットアップ手順](docs/setup.ja.md)に従い、MuseLinkとMusePilot-Runnerを開発署名してインストールします。Museに登録する前に、端末内で画面操作だけを試すこともできます。
-3. 自分のSDKトークンでMuseに登録し、登録ファイルをMuseLinkに読み込みます。**自動開始を有効にする** を選び、転送用のファイルはMacとiPhoneの両方から削除します。
-4. **MusePilot-Runner** を開くと、その回の画面共有と操作が許可されます。MuseLinkが一瞬表示され、Museが開いたらすぐに依頼を送ります。停止するにはホーム画面へ戻るか、表示中の停止ボタンを押します。
+2. [セットアップ手順](docs/setup.ja.md)に従い、MuseMouseとMusePilot-Runnerを開発署名してインストールします。Museに登録する前に、端末内で画面操作だけを試すこともできます。
+3. 自分のSDKトークンでMuseに登録し、登録ファイルをMuseMouseに読み込みます。**自動開始を有効にする** を選び、転送用のファイルはMacとiPhoneの両方から削除します。
+4. **MusePilot-Runner** を開くと、その回の画面共有と操作が許可されます。MuseMouseが一瞬表示され、Museが開いたらすぐに依頼を送ります。停止するにはホーム画面へ戻るか、表示中の停止ボタンを押します。
 
-MuseLinkの設定から手動開始に戻せます。進捗ウィジェットを署名できない場合は、ウィジェットを省く構成も選べます。
+MuseMouseの設定から手動開始に戻せます。進捗ウィジェットを署名できない場合は、ウィジェットを省く構成も選べます。
 
 ## できること
 
@@ -36,6 +36,6 @@ MuseLinkの設定から手動開始に戻せます。進捗ウィジェットを
 
 ## ライセンスとサービス
 
-MuseLinkは独立したプロジェクトです。通信は[公式Muse Gadget SDK](https://github.com/meta/muse-gadget-sdk)を基にSwiftで実装し、画面操作にはAppleのXCTestを使います。MetaやAppleによる公式アプリではありません。
+MuseMouseは独立したプロジェクトです。通信は[公式Muse Gadget SDK](https://github.com/meta/muse-gadget-sdk)を基にSwiftで実装し、画面操作にはAppleのXCTestを使います。MetaやAppleによる公式アプリではありません。
 
 ソースコードは[Apache-2.0](LICENSE)で公開しています。[NOTICE](NOTICE)と[第三者の権利表示](THIRD_PARTY_NOTICES.md)もご覧ください。Museの利用には別途[SDKトークンの利用条件](https://gadgets.muse.ai/sdk-terms)が適用されます。個人の非商用の検証に自分のアカウントを使い、トークンは公開・配布しないでください。

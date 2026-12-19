@@ -31,9 +31,9 @@ if (( $# )); then
 fi
 
 xcodegen generate --spec "$spec"
-opts=(-project MuseLink.xcodeproj -configuration Release -jobs 3
+opts=(-project MuseMouse.xcodeproj -configuration Release -jobs 3
       -destination "generic/platform=$platform" -derivedDataPath "$derived"
       DEVELOPMENT_TEAM= "${flags[@]}")
-xcodebuild "${opts[@]}" -scheme MuseLink build
+xcodebuild "${opts[@]}" -scheme MuseMouse build
 xcodebuild "${opts[@]}" -scheme MusePilot build-for-testing
 python3 -B scripts/check-products.py "$derived/Build/Products/Release-$sdk" "$@"

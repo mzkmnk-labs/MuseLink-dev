@@ -63,7 +63,7 @@ class Installer(unittest.TestCase):
         if command[0] == "xcodebuild":
             built = Path(command[command.index("-derivedDataPath") + 1]) / "Build/Products/Release-iphoneos"
             if command[-1] == "build":
-                app = built / "MuseLink.app"
+                app = built / "MuseMouse.app"
                 product(app, BUNDLE, NSSupportsLiveActivities=True)
                 if self.widget_bundle:
                     widget = app / "PlugIns" / WIDGET
@@ -103,12 +103,12 @@ class Installer(unittest.TestCase):
 
     def test_valid_pair_and_no_launch(self):
         setup.main(ARGS)
-        self.assertEqual(self.installs, ["MuseLink.app", "MusePilot-Runner.app"])
+        self.assertEqual(self.installs, ["MuseMouse.app", "MusePilot-Runner.app"])
         self.assertIn(["xcodegen", "generate", "--spec", "project.yml"], self.commands)
         self.assertEqual([Path(cmd[-1]).name for cmd in self.commands if "--verify" in cmd],
-                         ["MuseLink.app", "MusePilot-Runner.app", WIDGET])
+                         ["MuseMouse.app", "MusePilot-Runner.app", WIDGET])
         builds = [cmd for cmd in self.commands if cmd[0] == "xcodebuild"]
-        self.assertEqual([cmd[-2:] for cmd in builds], [["MuseLink", "build"], ["MusePilot", "build-for-testing"]])
+        self.assertEqual([cmd[-2:] for cmd in builds], [["MuseMouse", "build"], ["MusePilot", "build-for-testing"]])
         for cmd in builds:
             self.assertIn(f"DEVELOPMENT_TEAM={TEAM}", cmd)
             self.assertIn(f"MUSELINK_BUNDLE_ID={BUNDLE}", cmd)
@@ -120,7 +120,7 @@ class Installer(unittest.TestCase):
         self.widget_bundle = None
         setup.main(ARGS + ["--without-activity"])
         self.assertIn(["xcodegen", "generate", "--spec", "project-core.yml"], self.commands)
-        self.assertEqual(self.installs, ["MuseLink.app", "MusePilot-Runner.app"])
+        self.assertEqual(self.installs, ["MuseMouse.app", "MusePilot-Runner.app"])
         self.assertEqual([Path(cmd[-1]).parent.name for cmd in self.commands if cmd[0] == "/usr/bin/security"],
                          self.installs)
 
@@ -195,7 +195,7 @@ class Installer(unittest.TestCase):
         with patch.object(setup, "location", return_value="file:///unchanged.app"), \
                 patch.object(setup, "device_result", side_effect=subprocess.TimeoutExpired("fake", 1)) as install:
             with self.assertRaisesRegex(setup.SetupError, "I12"):
-                setup.install(PHONE, Path("MuseLink.app"), BUNDLE)
+                setup.install(PHONE, Path("MuseMouse.app"), BUNDLE)
             install.assert_called_once()
 
 

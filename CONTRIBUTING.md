@@ -1,6 +1,8 @@
-# Contributing to MuseLink
+# Contributing to MuseMouse
 
 Begin with [the architecture](docs/architecture.md) and [AGENTS.md](AGENTS.md). Keep changes small enough to test on a dedicated Simulator or local peer. For a behavior change include an example, the failure it addresses and the verification results. For suspected security issues use [private reporting](SECURITY.md).
+
+MuseMouse keeps the original MuseLink bundle IDs, build settings, Runner keys and pairing file location for compatibility. The dedicated Simulator name prefix remains `MuseLink`.
 
 ## Toolchain
 
@@ -21,6 +23,7 @@ make verify
 | `make device-build` | Unsigned iPhone products |
 | `bash scripts/build.sh simulator --without-activity` | Simulator products without the widget |
 | `bash scripts/build.sh device --without-activity` | Unsigned iPhone products without the widget |
+| `make icon` | Optional [3D cursor and icon rendering](Artwork/README.md) with Blender and ImageMagick |
 
 On Linux, run `python3 -B scripts/check-public.py` and `shellcheck scripts/*.sh Tests/Setup/*.sh`. The Swift and packaging checks require Apple's SDKs. Run builds in sequence as they regenerate the same project.
 

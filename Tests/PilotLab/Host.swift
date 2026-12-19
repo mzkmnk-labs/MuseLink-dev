@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Standalone test host for the real SwiftUI session. There is no consent
-/// bypass in MuseLink. This target can launch only the artificial fixtures.
+/// bypass in MuseMouse. This target can launch only the artificial fixtures.
 @main struct PilotLab: App {
     @Environment(\.scenePhase) private var phase
     @State private var owner: PilotSession?

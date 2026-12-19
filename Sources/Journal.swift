@@ -161,7 +161,7 @@ struct Entry: Codable, Equatable {
         let safe = { (s: String) in
             s.range(of: #"\A[0-9]{1,12}(\.[0-9]{1,12}){0,3}\z"#, options: .regularExpression) == nil ? "?" : s
         }
-        var lines = ["MuseLink / build \(safe(build)) / iOS \(safe(system))"]
+        var lines = ["MuseMouse / build \(safe(build)) / iOS \(safe(system))"]
         #if targetEnvironment(simulator)
         lines[0] += " / simulator"
         #endif

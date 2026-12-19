@@ -1,4 +1,4 @@
-// Registration and invocation handling adapted for MuseLink from the Muse
+// Registration and invocation handling adapted for MuseMouse from the Muse
 // Gadget SDK's link_client.py (cc3091e), Copyright Meta Platforms, Inc. and
 // affiliates, Apache-2.0. Uses a per-session catalog and replay guard.
 import Foundation
@@ -28,9 +28,9 @@ struct GadgetControl {
         var catalog: [String: Any] = ["device.health": status, "device.guide": guide]
         catalog.merge(PilotControl.catalog(roaming: roaming)) { original, _ in original }
         let parameters: [String: Any] = [
-            "node_id": node, "display_name": "MuseLink iPhone", "version": "1.0.0",
+            "node_id": node, "display_name": "MuseMouse iPhone", "version": "1.0.0",
             "platform": "ios", "device_family": "gadget", "model_id": "muselink-iphone",
-            "metadata": ["model_name": "MuseLink iPhone"], "is_wakeup_supported": false,
+            "metadata": ["model_name": "MuseMouse iPhone"], "is_wakeup_supported": false,
             "commands_v2": catalog
         ]
         return ["type": "req", "id": registerID, "method": "link.register", "params": parameters]

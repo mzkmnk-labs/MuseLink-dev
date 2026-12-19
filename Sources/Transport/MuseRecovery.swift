@@ -1,6 +1,6 @@
 // Based on the Muse Gadget SDK's link_client.py, muse_api.py and service.py
 // (cc3091e). Copyright Meta Platforms, Inc. and affiliates, Apache-2.0.
-// Modified for MuseLink to recover a single foreground-initiated connection.
+// Modified for MuseMouse to recover a single foreground-initiated connection.
 import Foundation
 
 enum MuseUpgrade {
