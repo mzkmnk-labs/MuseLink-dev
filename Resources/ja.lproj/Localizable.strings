@@ -22,7 +22,7 @@
 "Check the last action before trying again" = "再試行の前に直前の操作結果を確認してください";
 "Checking the connection" = "接続を確認中";
 "Checking the input" = "入力先を確認中";
-"Checking the pending input" = "待機中の操作結果を確認";
+"Checking the pending action" = "待機中の操作結果を確認";
 "Checking the screen" = "画面を確認中";
 "Choose a mode" = "モードを選ぶ";
 "Choose the JSON file created by the Mac pairing tool. Make sure it has finished downloading." = "Macの登録ツールで作成したJSONファイルを選んでください。ダウンロードが完了していることをご確認ください。";
@@ -215,7 +215,7 @@
 "Waiting for Muse to request the screen" = "Museの画面要求を待っています";
 "Waiting for Muse" = "Museの応答待ち";
 "Waiting for a request" = "依頼待ち";
-"Waiting for the input result" = "操作結果を待機中";
+"Waiting for the action result" = "操作結果を待機中";
 "Waiting for the field or keyboard" = "入力欄またはキーボードの表示待ち";
 "Waiting for your request in Muse" = "Museからの依頼を待っています";
 "Waiting in Muse" = "Museで待機中";

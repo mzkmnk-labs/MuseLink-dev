@@ -58,7 +58,8 @@ import UIKit
     private var watching: Task<PilotPacket, Error>?
     private var exchanging = false
     private var inDoubt = false
-    private var pendingInput: PilotPendingInput?
+    private var pendingAction: PilotPendingAction?
+    private var activatingTarget = false
     private let reportDelay: Duration
     private var observed = ContinuousClock.now
     private var current: PilotObservation?
@@ -324,13 +325,13 @@ import UIKit
     private func execute(_ command: PilotCommand) async throws -> PilotReply {
         guard active, pendingEnd == nil else { return .refused }
         let reply: PilotReply
-        if let pendingInput {
+        if let pendingAction {
             guard command == .screen else {
                 log(.pilotPendingBlocked)
                 return .inputPending
             }
             log(.pilotCollect)
-            reply = try await collect(pendingInput)
+            reply = try await collect(pendingAction)
         } else {
             switch command {
             case .ownerRequired: throw LinkFailure.stopped(.pilotOwnerRequired)
@@ -338,7 +339,7 @@ import UIKit
                 guard let view = current, view.frame == key,
                       let item = view.details?.elements.first(where: { $0.id == id }) else { return .refused }
                 reply = try await single(.act(key, .tap(item.center)), expected: item)
-            case .act: reply = try await single(command)
+            case .act, .open: reply = try await single(command)
             case .path(let key, let path):
                 reply = try await navigate(path, from: key)
             default:
@@ -360,23 +361,23 @@ import UIKit
         return .image(image)
     }
 
-    // A single committed XCTest input can block on app animations longer
-    // than the SDK request timeout. Keep exactly one operation and let Muse
-    // collect its result. Never replay the gesture or extend the session.
+    // Both activation and committed inputs can block on animations longer
+    // than an SDK request. Only the Runner's acknowledgement allows polling.
+    // Keep one operation, never replay it or extend the session.
     private func single(_ command: PilotCommand, expected: PilotElement? = nil) async throws -> PilotReply {
         guard roaming else { return try await step(command, expected: expected) }
-        let input = PilotPendingInput { [weak self] in
+        let action = PilotPendingAction { [weak self] in
             guard let self else { throw TapFault.stopped }
             return try await self.step(command, expected: expected)
         }
-        pendingInput = input
-        return try await collect(input)
+        pendingAction = action
+        return try await collect(action)
     }
 
-    private func collect(_ input: PilotPendingInput) async throws -> PilotReply {
-        let reply = try await input.wait(interval: reportDelay) { [weak self] in
+    private func collect(_ action: PilotPendingAction) async throws -> PilotReply {
+        let reply = try await action.wait(interval: reportDelay) { [weak self] in
             guard let self, self.active else { throw TapFault.stopped }
-            guard self.inDoubt else { return false }
+            guard self.inDoubt || self.activatingTarget else { return false }
             guard self.work.timeLeft(before: self.deadline) > 2 else {
                 throw LinkFailure.stopped(.pilotTooLittleTime)
             }
@@ -386,13 +387,13 @@ import UIKit
         if case .inputPending = reply {
             log(.pilotInputPending)
         } else {
-            pendingInput = nil
-            if case .image = reply {
+            pendingAction = nil
+            if case .image(let image) = reply {
                 guard behindTarget else { throw LinkFailure.stopped(.pilotFocusLost) }
                 // A delayed collection must never publish an expired result
                 // or imply that the original input was skipped.
                 guard .now < observed + .seconds(PilotBudget.frameWindow) else {
-                    throw LinkFailure.stopped(.pilotUnknown)
+                    throw LinkFailure.stopped(image.changed == nil ? .pilotSlow : .pilotUnknown)
                 }
             }
         }
@@ -665,11 +666,20 @@ import UIKit
             next = try await wire.next(until: end)
         }
         if case .open = packet {
-            // Separate wire/preflight delays from XCTest activation, using
-            // the same deadline for the whole operation.
+            defer { activatingTarget = false }
+            var readBy = end
+            // The wire and launch preflight must finish on time. Only a
+            // confirmed activation can span requests, without marking a
+            // gesture committed. Bound the first capture independently.
             if next == .activating {
+                guard roaming, pendingAction != nil else { throw LinkFailure.stopped(.pilotLost) }
+                activatingTarget = true
                 log(.pilotActivating)
-                next = try await wire.next(until: end)
+                let available = work.timeLeft(before: deadline)
+                guard available > 2 else { throw LinkFailure.stopped(.pilotTooLittleTime) }
+                let returnedBy = min(deadline, .now + .seconds(available)) - .seconds(2)
+                next = try await wire.next(until: returnedBy)
+                readBy = min(returnedBy, .now + .seconds(PilotBudget.exchangeSeconds))
             }
             guard next == .appReady else {
                 if next == .appUnavailable || next == .leftApp || next == .expired { return next }
@@ -678,7 +688,7 @@ import UIKit
             activationPending = false
             log(.pilotAppReady)
             showProgress(.reading)
-            next = try await wire.next(until: end)
+            next = try await wire.next(until: readBy)
         }
         if case .perform = packet, next == .prepared {
             guard active, behindTarget, .now < end else { throw LinkFailure.stopped(.pilotLeft) }
@@ -694,7 +704,7 @@ import UIKit
             log(.pilotCommit)
             // Only a committed, pollable input can wait beyond one exchange.
             // The next screenshot still has its own bounded read window.
-            let returnedBy = pendingInput == nil ? end : deadline - .seconds(2)
+            let returnedBy = pendingAction == nil ? end : deadline - .seconds(2)
             next = try await wire.next(until: returnedBy)
             // A commit still has local safety checks before XCTest. Never
             // use this diagnostic to infer success or authorize a retry.
@@ -779,8 +789,8 @@ import UIKit
         try? wire?.send(.cancel)
         wire?.close()
         wire = nil
-        pendingInput?.cancel()
-        pendingInput = nil
+        pendingAction?.cancel()
+        pendingAction = nil
         worker?.cancel()
         worker = nil
         timer?.cancel()

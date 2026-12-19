@@ -18,7 +18,7 @@ enum PilotControl {
     third-party bundle ID. Never guess IDs, enumerate apps or open Muse. Only the requested app
     is shared. Switch with phone.open(app, frame). phone.screen refreshes the current app.
     If input_pending is true there is no new frame. Call only phone.screen until the result
-    arrives or the session ends. Never repeat the input or assume it succeeded.
+    arrives or the session ends. This includes phone.open. Never repeat the call or assume success.
     Tap a visible ordinary field once. For typing_status refresh_once, call phone.screen once
     immediately. Do not retap. Use phone.type(frame, text) only when can_type is true on
     the latest frame. One line up to 256 characters. No passwords, Return or keyboard taps.
@@ -84,7 +84,7 @@ enum PilotControl {
         ]
         if roaming {
             commands["phone.open"] = tool(
-                "For “use my phone” or 「スマホ操作して」, start here. Open or switch to the app needed for the owner's request and inspect its JPEG. Omit frame only for the first app. Use device.guide for details.",
+                "For “use my phone” or 「スマホ操作して」, start here. Open or switch to the requested app and inspect its JPEG. Omit frame only for the first app. For input_pending call only phone.screen. See device.guide.",
                 ["app": field("App key: " + PilotDestination.names + ". Or exact installed third-party bundle ID.")],
                 optional: ["frame": frame])
             commands["phone.type"] = tool(
@@ -215,7 +215,7 @@ enum PilotReply {
         case .inputPending:
             result["ok"] = true
             result["payload"] = ["input_pending": true,
-                                 "next": "Call phone.screen for the pending result. Do not repeat the input or issue another action."] as [String: Any]
+                                 "next": "Call only phone.screen for the pending result. Do not repeat phone.open or any input."] as [String: Any]
         case .interrupted(let reason):
             result["ok"] = false
             result["error"] = "Session ended. " + reason.rawValue + " Do not retry."
@@ -240,9 +240,9 @@ enum PilotReply {
     }
 }
 
-/// At most one locally executing input. A poll only waits on the existing
+/// At most one locally executing action. A poll only waits on the existing
 /// operation, even when several SDK requests arrive before XCTest returns.
-@MainActor final class PilotPendingInput {
+@MainActor final class PilotPendingAction {
     private var task: Task<Void, Never>?
     private var result: Result<PilotReply, Error>?
     private var wake: Task<Void, Never>?
@@ -258,7 +258,7 @@ enum PilotReply {
         }
     }
 
-    func wait(interval: Duration = .seconds(12), committed: () throws -> Bool) async throws -> PilotReply {
+    func wait(interval: Duration = .seconds(12), canReport: () throws -> Bool) async throws -> PilotReply {
         let reportBy = ContinuousClock.now + interval
         while true {
             try Task.checkCancellation()
@@ -267,7 +267,7 @@ enum PilotReply {
                 task = nil
                 return try result.get()
             }
-            if try committed(), .now >= reportBy { return .inputPending }
+            if try canReport(), .now >= reportBy { return .inputPending }
             let tick = Task<Void, Never> { try? await Task.sleep(for: .milliseconds(250)) }
             wake = tick
             await tick.value

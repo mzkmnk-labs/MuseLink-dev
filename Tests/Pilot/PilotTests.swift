@@ -35,7 +35,7 @@ import UIKit
     @MainActor static func pendingResult() async throws {
         var count = 0
         let gate = AsyncStream<Void>.makeStream()
-        let pending = PilotPendingInput {
+        let pending = PilotPendingAction {
             count += 1
             for await _ in gate.stream { break }
             return .finished
@@ -54,7 +54,7 @@ import UIKit
             _ = try await pending.wait { true }
             expect(false, "Consumed a result twice")
         } catch is CancellationError {}
-        let cancel = PilotPendingInput { count += 1; return .finished }
+        let cancel = PilotPendingAction { count += 1; return .finished }
         cancel.cancel()
         do {
             _ = try await cancel.wait { true }
@@ -62,7 +62,7 @@ import UIKit
         } catch is CancellationError {}
         await Task.yield()
         expectEqual(count, 1)
-        let lost = PilotPendingInput { throw TapFault.timeout }
+        let lost = PilotPendingAction { throw TapFault.timeout }
         do {
             _ = try await lost.wait { false }
             expect(false, "Lost Runner appeared successful")

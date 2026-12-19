@@ -22,7 +22,7 @@
 "Check the last action before trying again" = "Check the last action before trying again";
 "Checking the connection" = "Checking the connection";
 "Checking the input" = "Checking the input";
-"Checking the pending input" = "Checking the pending input";
+"Checking the pending action" = "Checking the pending action";
 "Checking the screen" = "Checking the screen";
 "Choose a mode" = "Choose a mode";
 "Choose the JSON file created by the Mac pairing tool. Make sure it has finished downloading." = "Choose the JSON file created by the Mac pairing tool. Make sure it has finished downloading.";
@@ -215,7 +215,7 @@
 "Waiting for Muse to request the screen" = "Waiting for Muse to request the screen";
 "Waiting for Muse" = "Waiting for Muse";
 "Waiting for a request" = "Waiting for a request";
-"Waiting for the input result" = "Waiting for the input result";
+"Waiting for the action result" = "Waiting for the action result";
 "Waiting for the field or keyboard" = "Waiting for the field or keyboard";
 "Waiting for your request in Muse" = "Waiting for your request in Muse";
 "Waiting in Muse" = "Waiting in Muse";

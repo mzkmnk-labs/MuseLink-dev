@@ -303,11 +303,12 @@ def multi_app(call, reader, mode, wait_for_chat=None):
         assert not stopped["ok"] and "text field" in stopped["error"] and "payload" not in stopped
         return
     if mode in FIELDS:
-        def input_result(key, tool, args):
+        def action_result(key, tool, args):
             reply = call(key, tool, args)
             if mode == "--pending-field":
                 assert reply["ok"] and reply["payload"]["input_pending"] and "frame" not in reply["payload"]
-                # A second request must not enqueue or replay the input.
+                assert "phone.screen" in reply["payload"]["next"] and "input_performed" not in reply["payload"]
+                # A second request must not enqueue or replay an app switch or gesture.
                 blocked = call(key + "-duplicate", tool, args)
                 assert blocked["ok"] and blocked["payload"]["input_pending"]
                 for n in range(25):
@@ -315,16 +316,17 @@ def multi_app(call, reader, mode, wait_for_chat=None):
                     if not reply.get("payload", {}).get("input_pending"):
                         break
                 else:
-                    raise AssertionError("Input stayed pending")
+                    raise AssertionError("Action stayed pending")
             return observe(reply, "writer")
 
-        image, _ = observe(call("open", "phone.open", {"app": "writer"}), "writer")
+        image, _ = action_result("open", "phone.open", {"app": "writer"})
+        assert "input_performed" not in image and image["elements_reset"]
         assert image["can_type"] is False
         field, = [item for item in image["elements"] if item["role"] == "field"]
         args = {"frame": image["frame"], "element": field["id"]}
         if mode in DELAYED:
             args = {"frame": image["frame"], "x": field["x"] - 45, "y": field["y"]}
-        image, _ = input_result("focus", "phone.tap", args)
+        image, _ = action_result("focus", "phone.tap", args)
         assert image["input_performed"]
         if mode in DELAYED:
             assert image["can_type"] is False and image["typing_status"] == "refresh_once"
@@ -349,7 +351,7 @@ def multi_app(call, reader, mode, wait_for_chat=None):
             assert "input_verification" not in image and "Do not retap" in image["next"]
             assert not call("expired", "phone.type", {"frame": stale, "text": "NO"})["ok"]
         args = {"frame": image["frame"], "text": "東京駅"}
-        image, rows = input_result("type", "phone.type", args)
+        image, rows = action_result("type", "phone.type", args)
         assert image["input_performed"] and image["can_type"] is False
         assert image["input_verification"] == "matched" and "STATION" in values(rows)
         check_metadata(image, "東京駅")
@@ -692,8 +694,9 @@ def verify_journal(container, started, mode):
                         assert [c for c in recent if c in {"U60", "U38", "U10", "U74"}] == [
                             "U10", "U60", "U38", "U60", "U10", "U74"]
                     if mode == "--pending-field":
-                        assert recent.count("U84") >= 2 and recent.count("U85") == recent.count("U84")
-                        assert recent.count("U98") == 2
+                        assert recent.count("U84") >= 3 and recent.count("U85") == recent.count("U84")
+                        assert recent.count("U98") == 3
+                        assert recent.index("U20") < recent.index("U84") < recent.index("U12") < recent.index("U10")
                         assert recent.count("U97") == recent.count("U84") + recent.count("U98")
                         assert recent.count("U82") == 1 and recent.count("U60") == 1
                     if mode == "--chat-exit":
