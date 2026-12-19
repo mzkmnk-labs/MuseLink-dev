@@ -8,7 +8,7 @@ import struct
 import subprocess
 import sys
 
-from musegadget import noise
+from musegadget import device_guide, noise
 
 
 def encode(message):
@@ -87,7 +87,7 @@ def run(client, *, pilot=True, observe=None, roaming=False):
         return observe(call)
 
     assert call("health", "device.health", {})["payload"]["screen_session"] is True
-    guide = call("guide", "device.guide", {})["payload"]["guide"]
+    guide = device_guide.check(call("guide", "device.guide", {})["payload"]["guide"])
     assert ("phone.open" in guide) == roaming
     assert "phone.finish" in guide
     seen = set()
@@ -106,7 +106,7 @@ def run(client, *, pilot=True, observe=None, roaming=False):
         return body
 
     if roaming:
-        assert "phone.open" in call("before", "phone.screen", {})["payload"]["next"]
+        assert "phone.open" in call("before", "phone.screen", None)["payload"]["next"]
         first = inspect(call("open", "phone.open", {"app": "clock"}))
         assert not call("missing", "phone.open", {"app": "maps"})["ok"]
     else:

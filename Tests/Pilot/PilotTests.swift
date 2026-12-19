@@ -114,6 +114,9 @@ import UIKit
         let tap = PilotCommand.act(frame, .tap(spot))
         expectEqual(PilotCommand.parse("phone.screen", nil), .screen)
         expectEqual(PilotCommand.parse("phone.screen", [:]), .screen)
+        expectEqual(PilotCommand.parse("phone.screen", NSNull()), .screen)
+        for bad: Any in [[], "{}", false, 0] { expectEqual(PilotCommand.parse("phone.screen", bad), nil) }
+        expectEqual(PilotCommand.parse("phone.tap", NSNull()), nil)
         expectEqual(PilotCommand.parse("phone.screen", ["app": "other"]), nil)
         expectEqual(PilotCommand.parse("phone.screen", ["fromMuse": true]), nil)
         expectEqual(PilotCommand.parse("phone.captureFromMuse", nil), nil)

@@ -275,8 +275,15 @@ extension PilotTests {
         image.canType = false
         image.details = .init(typing: .waiting)
         expectEqual(payload()["typing_status"] as? String, "refresh_once")
+        expect((payload()["next"] as? String)?.contains("phone.screen once") == true)
         image.refreshed = true
-        expect(payload()["typing_status"] == nil)
+        expect(payload()["typing_status"] == nil && payload()["next"] == nil)
+        image.beginPath()
+        expect(payload()["typing_status"] == nil && payload()["next"] == nil)
+        for reason: PilotTyping in [.noKeyboard, .unavailable] {
+            image.details = .init(typing: reason)
+            expect((payload()["next"] as? String)?.contains("Do not type or retap") == true)
+        }
         for failure: PilotReply.InputFailure in [.field, .stale, .timeout, .unknown, .stopped] {
             let reply = PilotReply.interrupted(failure).message(id: "terminal")
             expectEqual(reply["ok"] as? Bool, false)
@@ -292,6 +299,10 @@ extension PilotTests {
         expect((expired["error"] as? String)?.contains("Too little time") == true)
         for guide in [PilotControl.guide, PilotControl.roamingGuide] {
             expect(guide.contains("input_window_seconds") && guide.contains("phone.path"))
+            expect((1...4096).contains(guide.utf8.count))
+        }
+        for term in ["input_pending", "refresh_once", "phone.screen", "can_type", "input_verification"] {
+            expect(PilotControl.roamingGuide.contains(term))
         }
     }
 }

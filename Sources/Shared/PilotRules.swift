@@ -168,7 +168,8 @@ enum PilotCommand: Equatable {
             return nil
         }
         if command == "phone.screen" {
-            return raw == nil || (raw as? [String: Any])?.isEmpty == true ? .screen : nil
+            // The SDK also represents a no-argument invocation with null.
+            return raw == nil || raw is NSNull || (raw as? [String: Any])?.isEmpty == true ? .screen : nil
         }
         if command == "phone.finish", let args = raw as? [String: Any], args.count == 1,
            let text = args["outcome"] as? String, let outcome = Outcome(rawValue: text), outcome.beforeScreen {
