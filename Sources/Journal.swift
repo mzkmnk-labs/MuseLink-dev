@@ -213,7 +213,7 @@ struct Entry: Codable, Equatable {
         let launch = attempt.last(where: { $0.code == .pilotLaunch })
         let build = Entry.version(launch?.build) ?? "?"
         let system = Entry.version(launch?.system) ?? "?"
-        var lines = ["MuseLink / build \(build) / iOS \(system)"]
+        var lines = ["MuseMouse / build \(build) / iOS \(system)"]
         #if targetEnvironment(simulator)
         lines[0] += " / simulator"
         #endif

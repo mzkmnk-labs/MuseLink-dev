@@ -305,7 +305,7 @@ enum PilotFieldIssue: String, Codable, Error {
 }
 
 enum PilotPacket: Codable, Equatable {
-    // A v1 runner always foregrounds MuseLink. Refuse it before sharing.
+    // A v1 runner always foregrounds MuseMouse. Refuse it before sharing.
     case ready, directReady, select(PilotTarget, PilotReading), capture
     case captureFromMuse, wrongSource
     case automatic, showMuse, museReady, open(String?, String), activating, appReady, appUnavailable, noField

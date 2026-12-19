@@ -1,17 +1,23 @@
 .DEFAULT_GOAL := help
-.PHONY: help generate check test build device-build run verify agent-verify
+.PHONY: help generate icon check test build device-build run verify agent-verify
+
+BLENDER ?= $(or $(wildcard /Applications/Blender.app/Contents/MacOS/Blender),blender)
 
 help:
 	@echo 'make generate      Generate the Xcode project'
+	@echo 'make icon          Render the cursor and export reusable 3D files (optional)'
 	@echo 'make check         Audit repository contents and scripts'
 	@echo 'make test          Run offline Swift and setup tests on macOS'
-	@echo 'make build         Build MuseLink and MusePilot for the Simulator'
+	@echo 'make build         Build MuseMouse and MusePilot for the Simulator'
 	@echo 'make device-build  Compile both iPhone products without signing'
 	@echo 'make verify        Check, test and build for both SDKs'
 	@echo 'make run           Install and open on MUSELINK_TEST_SIMULATOR'
 
 generate:
 	xcodegen generate --spec project.yml
+
+icon:
+	"$(BLENDER)" --background --factory-startup --disable-autoexec --python-exit-code 1 --python Artwork/render.py
 
 check:
 	python3 -B scripts/check-public.py

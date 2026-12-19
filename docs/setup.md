@@ -1,4 +1,4 @@
-# Set up MuseLink on your iPhone
+# Set up MuseMouse on your iPhone
 
 [日本語](setup.ja.md) · [Project overview](../README.md)
 
@@ -17,26 +17,26 @@ From the repository root, run the offline checks, then generate and open the Xco
 ```sh
 bash Tests/Setup/run.sh
 xcodegen generate --spec project.yml
-open MuseLink.xcodeproj
+open MuseMouse.xcodeproj
 ```
 
 ## 2. Prepare development signing
 
 Sign in to your Apple Account in Xcode. A **Personal Team** can provide free development signing for personal device testing and requires periodic reprovisioning. A paid team needs permission to sign for the device and each bundle ID below. Neither account type guarantees that Xcode can provision the standalone UI test runner on your device. See [Apple's account overview](https://developer.apple.com/help/account/basics/about-your-developer-account) and [device setup](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).
 
-The default build embeds **MuseProgress** inside MuseLink. This Live Activity can show the session stage, time remaining, screen check count and a **Stop** button. You still install just two apps.
+The default build embeds **MuseProgress** inside MuseMouse. This Live Activity can show the session stage, time remaining, screen check count and a **Stop** button. You still install just two apps.
 
 | Target | Development profile for your iPhone |
 | --- | --- |
-| MuseLink | `<base>` |
+| MuseMouse | `<base>` |
 | MuseProgress | `<base>.progress` |
 | MusePilot | `<base>.pilot.xctrunner` for the Runner, which embeds the `<base>.pilot` test bundle |
 
 1. Pick a unique reverse-DNS base bundle ID you control. In the generated project's Build Settings, set `MUSELINK_BUNDLE_ID` for all configurations. The project default `dev.muselink.ios` is for development builds. Keep the same base ID and team for updates.
 2. In **Signing & Capabilities**, select the same development team for each target. Enable automatic signing if you want Xcode to create or renew these profiles.
-3. Select your physical iPhone as the destination. Use **Product → Build** for MuseLink and **Product → Build For → Testing** for MusePilot. Resolve signing errors in Xcode first. Keep these settings local. Generating the project again replaces edits to the generated project.
+3. Select your physical iPhone as the destination. Use **Product → Build** for MuseMouse and **Product → Build For → Testing** for MusePilot. Resolve signing errors in Xcode first. Keep these settings local. Generating the project again replaces edits to the generated project.
 
-**If you cannot provision MuseProgress**, close the project and run `xcodegen generate --spec project-core.yml`. Reopen `MuseLink.xcodeproj` and repeat the signing steps for MuseLink and MusePilot only. This build keeps the same session controls in the app and supports the system progress display when iOS runs the background task. It omits the custom Live Activity.
+**If you cannot provision MuseProgress**, close the project and run `xcodegen generate --spec project-core.yml`. Reopen `MuseMouse.xcodeproj` and repeat the signing steps for MuseMouse and MusePilot only. This build keeps the same session controls in the app and supports the system progress display when iOS runs the background task. It omits the custom Live Activity.
 
 ## 3. Install both apps
 
@@ -57,26 +57,26 @@ Copy the full iPhone identifier from Xcode's Devices and Simulators window. Get 
 )
 ```
 
-The installer regenerates the project and builds both apps with existing local development signing. It checks the signatures, bundle IDs and profiles of both apps and, by default, MuseProgress before installing or updating **MuseLink** and **MusePilot-Runner** on the selected iPhone. It never selects a device by name, requests portal updates or launches either app. Look for two `I14` messages. The installs happen sequentially. If only one succeeds, resolve the error and install the matching pair before starting a session.
+The installer regenerates the project and builds both apps with existing local development signing. It checks the signatures, bundle IDs and profiles of both apps and, by default, MuseProgress before installing or updating **MuseMouse** and **MusePilot-Runner** on the selected iPhone. It never selects a device by name, requests portal updates or launches either app. Look for two `I14` messages. The installs happen sequentially. If only one succeeds, resolve the error and install the matching pair before starting a session.
 
-**Optional local check** — Open MusePilot-Runner before pairing. MuseLink starts in **On this device** mode. Select **Clock**, tap the **Stopwatch → Timers** example to fill in the labels, then tap **Start** within 90 seconds. If your Clock app uses another language, enter its actual tab labels separated by `→`. Allow local network access for the connection on this phone if prompted. Watch for the Clock tabs to change. This checks the runner without sending screenshots to Muse.
+**Optional local check** — Open MusePilot-Runner before pairing. MuseMouse starts in **On this device** mode. Select **Clock**, tap the **Stopwatch → Timers** example to fill in the labels, then tap **Start** within 90 seconds. If your Clock app uses another language, enter its actual tab labels separated by `→`. Allow local network access for the connection on this phone if prompted. Watch for the Clock tabs to change. This checks the runner without sending screenshots to Muse.
 
 ## 4. Register with Muse once
 
 1. Run `bash scripts/muse-pair.sh` in a private, interactive Mac terminal. Paste your own SDK token at the hidden prompt and press Return. Never paste it into a command, chat or issue. If you already keep it in a private file outside this checkout, you can instead run `bash scripts/muse-pair.sh --token-file "$TOKEN_FILE"` with the absolute path in `TOKEN_FILE`. The file must belong to you, have owner-only permissions (such as `0600`) and have no other hard links. Symbolic links are rejected.
 2. Allow Bluetooth for this setup if prompted. Wait for `READY`. In Muse on the iPhone, open **Settings → Devices → Developer mode** and allow community devices. Choose **Add Device → MG-mac**. Look back at your Mac immediately.
 3. At `P02`, approve **only if you just selected MG-mac yourself**. Click **Allow connection** or press Return in the terminal within 90 seconds. Approval sends your SDK token to the connected phone. Cancel unexpected requests with Control-C.
-4. If a Wi-Fi scan appears, approve on the Mac first. After `P09`, tap **Try Again** if needed, then select **Use current connection**. Leave the password empty. This entry represents the phone's existing connection. MuseLink does not scan for Wi-Fi networks or change your VPN.
-5. Wait for `P00`. In Finder, use **Go → Go to Folder** and enter `~/Library/Application Support/MuseLink`. Transfer `muse-pairing.json` privately to **On My iPhone** in Files, for example via AirDrop to your own phone. The file contains account credentials. Keep it out of cloud storage, shared folders, repositories and support tickets.
-6. In MuseLink, choose **Import pairing file** and select the JSON file. Choose **Enable automatic sessions** for the Runner-first flow, or **Keep manual mode** to choose a test each time. After successful import, remove the transfer file from both devices, including Trash and Recently Deleted.
+4. If a Wi-Fi scan appears, approve on the Mac first. After `P09`, tap **Try Again** if needed, then select **Use current connection**. Leave the password empty. This entry represents the phone's existing connection. MuseMouse does not scan for Wi-Fi networks or change your VPN.
+5. Wait for `P00`. In Finder, use **Go → Go to Folder** and enter `~/Library/Application Support/MuseLink`. The transfer folder still uses the original app name. Transfer `muse-pairing.json` privately to **On My iPhone** in Files, for example via AirDrop to your own phone. The file contains account credentials. Keep it out of cloud storage, shared folders, repositories and support tickets.
+6. In MuseMouse, choose **Import pairing file** and select the JSON file. Choose **Enable automatic sessions** for the Runner-first flow, or **Keep manual mode** to choose a test each time. After successful import, remove the transfer file from both devices, including Trash and Recently Deleted.
 
 ## 5. Start a supervised session
 
-With automatic sessions enabled, opening **MusePilot-Runner** authorizes screen sharing and input for that session. Hold the iPhone in portrait. MuseLink appears briefly and opens Muse. Send a short request as soon as Muse opens, then watch without switching apps. You don't have to open Clock first.
+With automatic sessions enabled, opening **MusePilot-Runner** authorizes screen sharing and input for that session. Hold the iPhone in portrait. MuseMouse appears briefly and opens Muse. Send a short request as soon as Muse opens, then watch without switching apps. You don't have to open Clock first.
 
 > Use my phone. Open Clock, show the stopwatch, then switch to timers. Stop there without starting anything.
 
-Home stops the session. Use **Stop** in MuseLink or on its Live Activity when available. If iOS switches to its own progress display, use the system cancel control. The session has a three-minute maximum and no fixed action count. Recognized payments, deletions and Wallet requests end the session for you to review. Detection can miss actions. Typed content can appear in a screenshot. iOS can end background work early. Keep the request short and check the result yourself. To change modes, use **Settings → Start automatically with Runner**. In manual mode, open the Runner and choose **Ask Muse** or **On this device** in MuseLink, then follow the prompts.
+Home stops the session. Use **Stop** in MuseMouse or on its Live Activity when available. If iOS switches to its own progress display, use the system cancel control. The session has a three-minute maximum and no fixed action count. Recognized payments, deletions and Wallet requests end the session for you to review. Detection can miss actions. Typed content can appear in a screenshot. iOS can end background work early. Keep the request short and check the result yourself. To change modes, use **Settings → Start automatically with Runner**. In manual mode, open the Runner and choose **Ask Muse** or **On this device** in MuseMouse, then follow the prompts.
 
 ## Troubleshooting
 
@@ -95,4 +95,4 @@ Home stops the session. Use **Stop** in MuseLink or on its Live Activity when av
 | The latest session ends with `U81` and `U44` | Muse lost foreground before any app request. **Activity → Copy earlier app attempt** selects the most recent earlier session with an app request or frame, if available. |
 | Muse does not open or stops after one screen | Open Muse first and prepare a draft. Reopen the Runner and send immediately when Muse appears. Check **Activity → Copy latest session**. |
 
-See the [diagnostic guide](architecture.md#useful-diagnostic-codes) for session codes. When reporting a problem, share only the necessary event codes and versions. Omit identifiers, timestamps, screenshots of personal data, pairing files and raw Xcode output. **Settings → Forget pairing** clears MuseLink's local registration. To remove the remote gadget, use Muse's device settings. If a token was exposed, revoke it in [SDK tokens](https://gadgets.muse.ai/settings/sdk-tokens).
+See the [diagnostic guide](architecture.md#useful-diagnostic-codes) for session codes. When reporting a problem, share only the necessary event codes and versions. Omit identifiers, timestamps, screenshots of personal data, pairing files and raw Xcode output. **Settings → Forget pairing** clears MuseMouse's local registration. To remove the remote gadget, use Muse's device settings. If a token was exposed, revoke it in [SDK tokens](https://gadgets.muse.ai/settings/sdk-tokens).

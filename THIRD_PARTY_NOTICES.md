@@ -5,7 +5,7 @@
 Copyright (c) Meta Platforms, Inc. and affiliates.
 [Apache License, Version 2.0](LICENSE).
 
-MuseLink implements the [official Muse Gadget SDK protocols](https://github.com/meta/muse-gadget-sdk/tree/cc3091e9c687fe4e5ea440827d4587252b73efd1/linux/src/musegadget)
+MuseMouse implements the [official Muse Gadget SDK protocols](https://github.com/meta/muse-gadget-sdk/tree/cc3091e9c687fe4e5ea440827d4587252b73efd1/linux/src/musegadget)
 for Apple platforms. The following parts adapt the SDK in Swift.
 
 - The Mac registration tool uses the community pairing and Bluetooth framing

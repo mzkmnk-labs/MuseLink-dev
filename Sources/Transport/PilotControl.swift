@@ -9,7 +9,7 @@ enum PilotControl {
     """
     static let guide = """
     These tools operate one iPhone app selected by its owner for the current session.
-    When ready to operate, start with phone.screen. MuseLink handles the first app switch.
+    When ready to operate, start with phone.screen. MuseMouse handles the first app switch.
     """ + "\n" + instructions
 
     static let roamingGuide = """

@@ -14,7 +14,9 @@ IMAGES = {
     ASSETS + "LinkMark.imageset/LinkMark.png": 256,
 }
 SUFFIXES = {".md", ".swift", ".py", ".sh", ".yml", ".plist", ".strings", ".xcprivacy"}
-SPECIAL = {".gitignore", "LICENSE", "NOTICE", "Makefile"}
+SPECIAL = {".gitignore", "LICENSE", "NOTICE", "Makefile", "Artwork/Pointer.usda"}
+RUNNERS = {"ubuntu-24.04", "xcode-27"}
+EVENTS = {"push", "pull_request"}
 RULES = {
     "local home path": r"/(?:Users|home)/[^/$\s]+/",
     "local build path": r"/(?:private/)?var/folders/[a-z0-9]{2}/",
@@ -79,6 +81,42 @@ def check_links(path, content):
     return []
 
 
+def children(content, key):
+    """List the keys under a top-level mapping, or the words of its inline value."""
+    match = re.search(rf"^{key}:[ \t]*(.*)\n((?:[ \t]+.*\n|[ \t]*\n)*)", content + "\n", re.MULTILINE)
+    if not match:
+        return []
+    inline = match[1].split("#")[0]
+    if inline.strip():
+        return re.findall(r"[\w-]+", inline)
+    indent = re.match(r"(?:[ \t]*\n)*([ \t]+)", match[2])
+    return re.findall(rf"^{indent[1]}([\w-]+):", match[2], re.MULTILINE) if indent else []
+
+
+def check_workflow(content):
+    """A pull request can edit this check. Repository settings remain the control."""
+    flags = []
+    jobs = children(content, "jobs")
+    hosts = re.findall(r"^\s*runs-on:\s*(.+)$", content, re.MULTILINE)
+    if not jobs or len(hosts) != len(jobs) or set(hosts) - RUNNERS:
+        flags.append("unapproved CI runner")
+    if len(re.findall(r"^\s*timeout-minutes:\s*\d+\s*$", content, re.MULTILINE)) < len(jobs):
+        flags.append("job without a time limit")
+    events = set(children(content, "on"))
+    if not events or events - EVENTS:
+        flags.append("unapproved workflow trigger")
+    if children(content, "permissions") != ["contents"] or re.search(
+        r"self-hosted|\bsecrets\b|:[ \t]*write\b", content, re.IGNORECASE
+    ):
+        flags.append("privileged workflow")
+    uses = re.findall(r"^\s*(?:-\s+)?uses:\s*(\S+)", content, re.MULTILINE)
+    if not all(re.fullmatch(r"[^@]+@[a-f0-9]{40}", action) for action in uses):
+        flags.append("unpinned action")
+    if content.count("actions/checkout@") != content.count("persist-credentials: false"):
+        flags.append("checkout keeps credentials")
+    return flags
+
+
 def check_file(path):
     name = path.relative_to(ROOT).as_posix()
     if path.is_symlink() or not path.is_file() or path.stat().st_size > 2_000_000:
@@ -99,14 +137,7 @@ def check_file(path):
     if name.endswith(".md"):
         flags.extend(check_links(path, content))
     if name.startswith(".github/workflows/"):
-        hosts = re.findall(r"^\s*runs-on:\s*(.+)$", content, re.MULTILINE)
-        if not hosts or set(hosts) - {"ubuntu-24.04", "xcode-27"}:
-            flags.append("unapproved CI runner")
-        if any(key in content for key in ("pull_request_target", "self-hosted", "secrets.", "write-all")):
-            flags.append("privileged workflow")
-        uses = re.findall(r"^\s*-\s+uses:\s*(\S+)", content, re.MULTILINE)
-        if not all(re.fullmatch(r"[^@]+@[a-f0-9]{40}", action) for action in uses):
-            flags.append("unpinned action")
+        flags.extend(check_workflow(content))
     return flags
 
 

@@ -1,9 +1,9 @@
 ---
 name: muselink-verification
-description: Choose and run isolated MuseLink checks after changing registration, transport, screen control, session limits, localization, Live Activities or packaging.
+description: Choose and run isolated MuseMouse checks after changing registration, transport, screen control, session limits, localization, Live Activities or packaging.
 ---
 
-# Verify a MuseLink change
+# Verify a MuseMouse change
 
 Run commands from the repository root. Read [AGENTS.md](../../../AGENTS.md) and [CONTRIBUTING.md](../../../CONTRIBUTING.md). Choose the narrowest reproducer first, then run the full available checks. Use only synthetic accounts, local peers and project-dedicated Simulators.
 

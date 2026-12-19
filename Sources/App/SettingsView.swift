@@ -28,7 +28,7 @@ struct SettingsView: View {
             } header: {
                 Text("Sessions")
             } footer: {
-                Text("Start from MusePilot-Runner. Automatic sessions let Muse move between apps and type. Opening MuseLink alone never starts control.")
+                Text("Start from MusePilot-Runner. Automatic sessions let Muse move between apps and type. Opening MuseMouse alone never starts control.")
             }
             Section {
                 LabeledContent("Muse", value: model.paired ? String(localized: "Paired") : String(localized: "Not paired"))

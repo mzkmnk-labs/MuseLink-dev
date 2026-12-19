@@ -41,6 +41,9 @@ struct TransportSmoke {
         var link = GadgetControl(roaming: roaming)
         let message = link.registration(node: "fixture")
         let params = message["params"] as! [String: Any]
+        precondition(params["display_name"] as? String == "MuseMouse iPhone")
+        precondition((params["metadata"] as? [String: Any])?["model_name"] as? String == "MuseMouse iPhone")
+        precondition(params["model_id"] as? String == "muselink-iphone")
         let tools = params["commands_v2"] as! [String: Any]
         var names = Set(["device.health", "device.guide", "phone.screen", "phone.tap", "phone.swipe", "phone.path", "phone.finish"])
         if roaming { names.formUnion(["phone.open", "phone.type"]) }

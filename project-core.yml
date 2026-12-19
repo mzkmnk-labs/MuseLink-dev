@@ -1,4 +1,4 @@
-name: MuseLink
+name: MuseMouse
 options:
   deploymentTarget:
     iOS: "27.0"
@@ -18,7 +18,7 @@ settings:
     MARKETING_VERSION: "0.1.0"
 
 targets:
-  MuseLink:
+  MuseMouse:
     type: application
     platform: iOS
     sources:
@@ -55,10 +55,10 @@ targets:
         TEST_HOST: ""
 
 schemes:
-  MuseLink:
+  MuseMouse:
     build:
       targets:
-        MuseLink: all
+        MuseMouse: all
     run:
       config: Debug
     archive:

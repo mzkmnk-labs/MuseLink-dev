@@ -91,7 +91,7 @@ import UIKit
         submission = Task.detached { [weak self, identifier] in
             guard !Task.isCancelled else { return }
             let request = BGContinuedProcessingTaskRequest(identifier: identifier,
-                                                            title: String(localized: "MuseLink · Session time"), subtitle: String(localized: "Preparing the connection"))
+                                                            title: String(localized: "MuseMouse · Session time"), subtitle: String(localized: "Preparing the connection"))
             // Never queue work that might begin after the user's request.
             request.strategy = .fail
             do { try await BGTaskScheduler.shared.submitTaskRequest(request) }
@@ -111,7 +111,7 @@ import UIKit
         guard !ended, let processing, !processing.progress.isCancelled,
               let update = progress?.report(stage, at: .now) else { return }
         processing.progress.completedUnitCount = update.elapsed
-        let title = String(localized: "MuseLink · \(checks) screen checks")
+        let title = String(localized: "MuseMouse · \(checks) screen checks")
         processing.updateTitle(title, subtitle: update.subtitle)
         if update.logSample { event?(.pilotTimeReported) }
     }
@@ -121,7 +121,7 @@ import UIKit
     func prepareGrace() {
         guard !ended, processing == nil, !running, UIApplication.shared.applicationState != .background else { return }
         let current = generation
-        lease = UIApplication.shared.beginBackgroundTask(withName: "MuseLink supervised screen session") { [weak self] in
+        lease = UIApplication.shared.beginBackgroundTask(withName: "MuseMouse supervised screen session") { [weak self] in
             Task { @MainActor in
                 guard let self, self.generation == current else { return }
                 if self.ended { self.releaseGrace(); return }

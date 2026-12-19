@@ -1,6 +1,6 @@
 <img src="Resources/Assets.xcassets/LinkMark.imageset/LinkMark.png" width="84" alt="">
 
-# MuseLink
+# MuseMouse
 
 [日本語](README.ja.md) · [Set up an iPhone](docs/setup.md) · [How it works](docs/architecture.md) · [Contribute](CONTRIBUTING.md)
 
@@ -15,9 +15,9 @@ Ask Muse to use apps on your own iPhone while you watch. After setup, open **Mus
 1. Use an iPhone running iOS 27 or later that you own and can supervise. On your Mac, install Xcode 27 and XcodeGen.
 2. [Sign and install both apps](docs/setup.md#2-prepare-development-signing). You can first try a local navigation example without a Muse account. A development-signed Apple UI test Runner is required for screen control.
 3. [Register your Muse account](docs/setup.md#4-register-with-muse-once) with your own SDK token, import the pairing file and choose **Enable automatic sessions**. Delete both copies of the transfer file after import.
-4. Open **MusePilot-Runner** to authorize one session. MuseLink briefly appears and opens Muse. Send your request promptly. To stop, go Home or use **Stop** when available.
+4. Open **MusePilot-Runner** to authorize one session. MuseMouse briefly appears and opens Muse. Send your request promptly. To stop, go Home or use **Stop** when available.
 
-You can switch back to manual starts in MuseLink settings. If you cannot sign the optional progress widget, the [two-app setup](docs/setup.md#2-prepare-development-signing) also works without it.
+You can switch back to manual starts in MuseMouse settings. If you cannot sign the optional progress widget, the [two-app setup](docs/setup.md#2-prepare-development-signing) also works without it.
 
 ## What a session can do
 
@@ -38,6 +38,6 @@ See the [data flow and limits](docs/architecture.md), [security policy](SECURITY
 
 ## License and service
 
-MuseLink is an independent project for personal experiments. Its Swift implementation adapts the [Muse Gadget SDK](https://github.com/meta/muse-gadget-sdk) communication protocols. Apple's XCTest provides the UI test primitives. Neither Meta nor Apple sponsors this project.
+MuseMouse is an independent project for personal experiments. Its Swift implementation adapts the [Muse Gadget SDK](https://github.com/meta/muse-gadget-sdk) communication protocols. Apple's XCTest provides the UI test primitives. Neither Meta nor Apple sponsors this project.
 
 The source uses [Apache-2.0](LICENSE). See [NOTICE](NOTICE) and [third-party notices](THIRD_PARTY_NOTICES.md). Access to Muse is subject to the separate [SDK token terms](https://gadgets.muse.ai/sdk-terms). Use your own account for personal, non-commercial testing. Never publish or embed a token in a public build.
