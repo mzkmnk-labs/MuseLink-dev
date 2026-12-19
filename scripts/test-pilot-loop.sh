@@ -3,15 +3,19 @@
 # Builds never include the paired-account store, real target IDs or real WS.
 set -euo pipefail
 : "${MUSELINK_TEST_SIMULATOR:?Set the UDID of an already running MuseLink Simulator}"
-if [[ $# -lt 1 || ! -d "$1/linux/src/musegadget" ]]; then
+if [[ $# -eq 1 && "$1" == --finish-lifecycle ]]; then
+    sdk=""
+elif [[ $# -ge 1 && -d "$1/linux/src/musegadget" ]]; then
+    sdk="$(cd "$1/linux/src" && pwd -P)"
+    shift
+else
+    echo "Usage: scripts/test-pilot-loop.sh --finish-lifecycle" >&2
     echo "Usage: scripts/test-pilot-loop.sh /path/to/muse-gadget-sdk [--warm-fixtures] [--normal --stop --leave --no-tab --alert --secure --keyboard --stale --tabs --cold-tabs --delayed-path --budget --handoff --from-muse --wrong-source --scroll --pages --row --decline --confirm --unchanged --recover-tabs --path-tabs --idle-image --roam --move --refresh-field --late-field --pending-field --anonymous-field --renamed-field --dense-field --opening-field --unstable-screen --stale-field --button-field --duplicate-field --replaced-field --reused-field --no-keyboard --custom-panel --roam-pages --page-cycle --roam-scroll --home --live-stop --many --no-field --chat-exit --roam-secure --elements --path --partial --danger --missing]" >&2
     exit 2
 fi
-sdk="$(cd "$1/linux/src" && pwd -P)"
-shift
 cd "$(dirname "$0")/.."
 export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$sdk"
-python3 Tests/pilot-loop.py --check
+python3 Tests/pilot-loop.py --check "$@"
 umask 077
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT

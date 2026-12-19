@@ -11,6 +11,7 @@ enum Mark: String, Codable, CaseIterable {
     case registering = "M30", rejected = "M31", unpaired = "M32", disconnected = "M33"
     case handshakeClosed = "M34", helloReceived = "M35"
     case live = "M00", ended = "M40", timedOut = "M41", backgroundEnded = "M42"
+    case pilotFinishRequested = "M43", pilotReplyUnconfirmed = "M44"
     case refused = "M51"
     // A gateway status is evidence of an unreachable VM, not proof of sleep.
     case gateway502 = "M60", gateway503 = "M61", gateway504 = "M62"

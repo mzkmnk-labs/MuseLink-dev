@@ -42,6 +42,7 @@
 "Copy a two-step Clock request" = "時計の2段階テストの依頼をコピー";
 "Copy earlier app attempt" = "前回のアプリ操作ログをコピー";
 "Copy latest session" = "直近のログをコピー";
+"Could not confirm sending the final reply" = "最終応答の送信を確認できませんでした";
 "Couldn’t open the app" = "アプリを開けませんでした";
 "Couldn’t prepare a portrait image" = "縦向きの画面画像を用意できませんでした";
 "Couldn’t reach Muse. Check your internet connection and try again." = "Museに接続できません。インターネット接続を確認してからお試しください。";
@@ -89,6 +90,7 @@
 "Muse needs confirmation" = "Museが確認を求めています";
 "Muse needs your confirmation. Reply in Muse and start a new session to continue." = "Museが確認のために終了しました。Museで返答してください。自動では再開しません。";
 "Muse reported completion" = "Museから完了の報告";
+"Muse requested the end of the session" = "Museから終了要求を受信";
 "Muse reports that it completed your request. Check the result in the app." = "Museは依頼が完了したと判断しました。実際の表示も確認してください。";
 "Muse session started" = "Museとのセッションを開始";
 "Muse unavailable" = "Museに接続できません";

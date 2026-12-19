@@ -45,6 +45,7 @@ enum PairingVault {
     private let pilot: (PilotCommand) async -> PilotReply
     private let roaming: Bool
     private var closed = false
+    private var stalled: CheckedContinuation<Void, Never>?
     private var outgoing = 0
     private let directory = FileManager.default.temporaryDirectory.appendingPathComponent("pilot-lab")
 
@@ -53,7 +54,11 @@ enum PairingVault {
         self.roaming = roaming
     }
 
-    func close() { closed = true }
+    func close() {
+        closed = true
+        stalled?.resume()
+        stalled = nil
+    }
 
     private func line(_ value: String) throws {
         try Data((value + "\n").utf8).write(to: directory.appendingPathComponent("out-\(outgoing)"), options: .atomic)
@@ -77,6 +82,11 @@ enum PairingVault {
 
     func run(report: (Mark) -> Void) async throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let scenario = directory.deletingLastPathComponent().appendingPathComponent("finish-test")
+        if let mode = try? String(contentsOf: scenario, encoding: .utf8) {
+            try await finishTest(mode, report: report)
+            return
+        }
         // Simulate a failed optional wake, then delayed registration.
         // The HTTP codes and backoff are tested separately in gateway.py.
         let flag = FileManager.default.temporaryDirectory.appendingPathComponent("wake-unavailable")
@@ -110,5 +120,26 @@ enum PairingVault {
             if finished { return }
         }
         throw TapFault.invalid
+    }
+
+    // Substitute only the peer. Start each run without a frame, exercise the
+    // real Runner, then probe the command callback while the reply is in flight.
+    private func finishTest(_ mode: String, report: (Mark) -> Void) async throws {
+        report(.live)
+        guard case .chooseApp = await pilot(.screen),
+              case .image(let first) = await pilot(.open(nil, PilotTarget.board.rawValue)),
+              first.delta?.reset == true, first.changed == nil else { throw TapFault.invalid }
+        report(.pilotSent)
+        guard case .finished = await pilot(.finish(first.frame, .complete)),
+              case .refused = await pilot(.screen), !closed else { throw TapFault.invalid }
+        switch mode {
+        case "--finish-stalled":
+            // Cancellation alone cannot unblock this write. close() must.
+            await withCheckedContinuation { stalled = $0 }
+            try line("closed")
+        case "--finish-dropped": throw LinkFailure.stopped(.disconnected)
+        case "--finish-next": try await Task.sleep(for: .milliseconds(300))
+        default: throw TapFault.invalid
+        }
     }
 }

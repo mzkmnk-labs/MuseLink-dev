@@ -42,6 +42,7 @@
 "Copy a two-step Clock request" = "Copy a two-step Clock request";
 "Copy earlier app attempt" = "Copy earlier app attempt";
 "Copy latest session" = "Copy latest session";
+"Could not confirm sending the final reply" = "Could not confirm sending the final reply";
 "Couldn’t open the app" = "Couldn’t open the app";
 "Couldn’t prepare a portrait image" = "Couldn’t prepare a portrait image";
 "Couldn’t reach Muse. Check your internet connection and try again." = "Couldn’t reach Muse. Check your internet connection and try again.";
@@ -89,6 +90,7 @@
 "Muse needs confirmation" = "Muse needs confirmation";
 "Muse needs your confirmation. Reply in Muse and start a new session to continue." = "Muse needs your confirmation. Reply in Muse and start a new session to continue.";
 "Muse reported completion" = "Muse reported completion";
+"Muse requested the end of the session" = "Muse requested the end of the session";
 "Muse reports that it completed your request. Check the result in the app." = "Muse reports that it completed your request. Check the result in the app.";
 "Muse session started" = "Muse session started";
 "Muse unavailable" = "Muse unavailable";

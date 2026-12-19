@@ -12,7 +12,9 @@ import sys
 import time
 
 from Pilot.simulator import require_simulator
-from Transport.interop import run
+
+if "--finish-lifecycle" not in sys.argv:
+    from Transport.interop import run
 
 DEVICE = require_simulator()
 HOST = "dev.muselink.lab"
@@ -26,6 +28,7 @@ TRANSFER = {"--roam-scroll": ("--scroll", "RIVER", "SUMMIT", "up"),
 DELAYED = ("--late-field", "--anonymous-field", "--renamed-field", "--custom-panel")
 FIELDS = ("--refresh-field", "--pending-field", "--dense-field", "--opening-field", "--stale-field", *DELAYED)
 UNVERIFIED = ("--button-field", "--replaced-field", "--reused-field", "--no-keyboard")
+FINISH = {"--finish-stalled": ["M44", "U33"], "--finish-dropped": ["M44", "M33"], "--finish-next": ["U13"]}
 ROAMING = (*TRANSFER, "--page-cycle", "--recover-tabs", "--path-tabs", "--idle-image", "--roam", "--move",
            *FIELDS, *UNVERIFIED, "--duplicate-field", "--many",
            "--no-field", "--chat-exit", "--live-stop", "--home", "--roam-secure", "--unstable-screen", "--missing")
@@ -42,7 +45,7 @@ def sim(action, *args, env=None, optional=False):
 
 
 class Mailbox:
-    """Only encrypted test frames and the interop fixture's 'done' delimiters."""
+    """Only encrypted test frames and fixed fixture markers."""
 
     def __init__(self, path):
         self.path = path
@@ -619,7 +622,7 @@ def report_failure(container, started, mode):
     # and elapsed times, without dumping parameters, frames or identifiers.
     # UserDefaults can flush the pending flag before the last journal entry.
     terminal = {"U13", "U14", "U21", "U22", "U23", "U24", "U25", "U29", "U33", "U34", "U44",
-                "U51", "U53", "U61", "U62", "U69", "M42"}
+                "U51", "U53", "U61", "U62", "U69", "M33", "M42"}
     deadline = time.monotonic() + 8
     while True:
         entries, pending = read_session(container, started)
@@ -653,12 +656,26 @@ def verify_journal(container, started, mode):
         if entries:
             # After a killed process, Journal records a single U31 for the
             # previous run before the new consent. It has no session clock.
-            if entries and entries[0]["code"] == "U31":
+            if entries[0]["code"] == "U31":
+                # A run before the suite may have been killed. The next
+                # two launches must follow complete local teardown.
+                assert mode not in FINISH or mode == "--finish-stalled"
                 assert set(entries[0]) == {"at", "code"}
                 entries = entries[1:]
             recent = [item["code"] for item in entries]
             assert all(re.fullmatch(r"[UM][0-9]{2}", code) for code in recent)
             if "U03" in recent and not pending:
+                if mode in FINISH:
+                    if recent[-1] != FINISH[mode][-1]:
+                        time.sleep(.2)
+                        continue
+                    assert not {"U31", "U06", "U10", "U29", "U84", "U85"}.intersection(recent)
+                    for code in ("U03", "U05", "U58", "U59", "U63", "U07", "U12", "M43", "U49"):
+                        assert recent.count(code) == 1
+                    assert recent[recent.index("M43"):] == ["M43", "U49", *FINISH[mode]]
+                    assert entries[-1]["ms"] - entries[recent.index("U49")]["ms"] < 4000
+                    print("Verified", mode, *FINISH[mode], flush=True)
+                    return
                 print("Session:", " ".join(recent), flush=True)
                 assert recent.count("U99") == recent.count("U10")
                 dispatch = [code for code in recent if code in ("U10", "U99", "U48")]
@@ -819,6 +836,12 @@ def main():
     if sys.argv[1] == "--check":
         return
     options = sys.argv[3:]
+    if options == ["--finish-lifecycle"]:
+        for index, mode in enumerate(FINISH):
+            exercise(mode, install=index == 0)
+        return
+    if "--finish-lifecycle" in options:
+        raise SystemExit("Run --finish-lifecycle by itself.")
     warm = "--warm-fixtures" in options
     modes = [option for option in options if option != "--warm-fixtures"] or ["--normal"]
     if "--live-stop" in modes and options != ["--live-stop"]:
@@ -850,9 +873,12 @@ def warm_fixtures(mode):
 
 
 def exercise(mode, *, install=True, warm=False, method="coordinates"):
-    assert mode in MODES
+    assert mode in MODES or mode in FINISH
     products = Path(sys.argv[1])
     for name in (DRIVER, HOST, HOST + ".board", HOST + ".chat", HOST + ".writer"):
+        if mode in FINISH and not install and name == HOST:
+            # Let the next owner launch replace the previous host itself.
+            continue
         sim("terminate", name, optional=True)
     if install:
         for name in ("PilotLab", "Board", "Chat", "Writer", "LabDriver-Runner"):
@@ -892,8 +918,12 @@ def exercise(mode, *, install=True, warm=False, method="coordinates"):
         short.touch()
     automatic = container / "tmp" / "multi-app"
     automatic.unlink(missing_ok=True)
-    if mode in ROAMING:
+    if mode in ROAMING or mode in FINISH:
         automatic.touch()
+    scenario = container / "tmp" / "finish-test"
+    scenario.unlink(missing_ok=True)
+    if mode in FINISH:
+        scenario.write_text(mode)
     folder = container / "tmp" / "pilot-lab"
     if folder.exists():
         shutil.rmtree(folder)
@@ -906,8 +936,13 @@ def exercise(mode, *, install=True, warm=False, method="coordinates"):
         if warm:
             warm_fixtures(mode)
         started = int(time.time() * 1000)
-        print("Starting Simulator-only image loop with the local SDK peer", flush=True)
+        print("Starting Simulator-only session with the local peer", flush=True)
         sim("launch", DRIVER, env=env)
+        if mode in FINISH:
+            verify_journal(container, started, mode)
+            if mode == "--finish-stalled":
+                assert Mailbox(folder).readline() == b"closed\n"
+            return
         if mode in STOPPED:
             run(Mailbox(folder), pilot=True, observe=lambda call: stop_after_first_frame(call, mode))
         else:
@@ -950,7 +985,7 @@ def exercise(mode, *, install=True, warm=False, method="coordinates"):
             report_failure(container, started, mode)
         raise
     finally:
-        for item in [flag, indicator, automatic, wake, *modes]:
+        for item in [flag, indicator, automatic, wake, scenario, *modes]:
             item.unlink(missing_ok=True)
         if folder.exists():
             shutil.rmtree(folder)

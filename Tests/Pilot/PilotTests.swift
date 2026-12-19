@@ -256,6 +256,11 @@ import UIKit
         expect(!grant.accepts(.screen, now: 100))
         expect(!grant.accepts(.finish(end), now: 100))
         expectEqual(grant.observe(now: 100), nil)
+        var restarted = PilotGrant()
+        expect(!restarted.accepts(.finish(end), now: 100))
+        let fresh = restarted.observe(now: 100)!
+        expect(!restarted.spend(end, .swipeUp, now: 101))
+        expect(restarted.accepts(.finish(fresh), now: 101))
         var counter = PilotGrant()
         for n in 1...200 { expect(counter.observe(now: Double(n)) != nil) }
         expect(counter.observe(now: 201) != nil)

@@ -97,6 +97,8 @@ extension Mark {
         case .socketTimeout, .timedOut, .pilotTimeout, .pilotSlow, .pilotReturnTimeout:
             String(localized: "Session timed out")
         case .ended, .pilotEnd: String(localized: "Session ended")
+        case .pilotFinishRequested: String(localized: "Muse requested the end of the session")
+        case .pilotReplyUnconfirmed: String(localized: "Could not confirm sending the final reply")
         case .backgroundEnded, .pilotProcessingExpired, .pilotGraceExpired, .pilotTimeUnavailable:
             String(localized: "iOS ended background work")
         case .pilotLaunch: String(localized: "Runner opened")

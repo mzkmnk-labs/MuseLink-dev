@@ -51,6 +51,7 @@ import UIKit
     private let work = PilotWork()
     private let live = PilotLiveProgress()
     private var pendingEnd: Mark?
+    private var replyTimer: Task<Void, Never>?
     private var lastPublished: [PilotElement]?
     private var askingMuse = false
     private var direct = false
@@ -76,7 +77,7 @@ import UIKit
     private(set) var outcome: PilotCommand.Outcome?
     var hasFrame: Bool { frameCount > 0 }
     var deadline: ContinuousClock.Instant { started + .seconds(PilotGrant.lifetime) }
-    private var active: Bool { phase != .ended && !Task.isCancelled && .now < deadline }
+    private var active: Bool { phase != .ended && pendingEnd == nil && !Task.isCancelled && .now < deadline }
     private var foreground: Bool { UIApplication.shared.applicationState == .active }
     private weak var presentation: UIViewController?
     private let dismissed: () -> Void
@@ -179,7 +180,7 @@ import UIKit
 
     private func fail(_ error: Error) {
         guard phase != .ended else { return }
-        if let pendingEnd { stop(pendingEnd); return }
+        if let pendingEnd, pendingEnd != .pilotEnd { stop(pendingEnd); return }
         if case LinkFailure.stopped(let code) = error {
             if code == .unpaired { _ = PairingVault.forget() }
             stop(code)
@@ -194,17 +195,12 @@ import UIKit
             guard let self else { return .refused }
             do { return try await self.execute(command) }
             catch {
-                // Revoke the Runner immediately. Keep the transport alive
-                // only to report the terminal error for this invocation.
                 guard self.active else { return .refused }
                 let reason: Mark
                 if case LinkFailure.stopped(let mark) = error { reason = mark }
                 else if case TapFault.timeout = error { reason = .pilotTimeout }
                 else { reason = .pilotLost }
-                self.pendingEnd = reason
-                self.current = nil
-                try? self.wire?.send(.cancel)
-                self.wire?.close()
+                self.beginFinalReply(reason)
                 if self.inDoubt { return .interrupted(.unknown) }
                 switch reason {
                 case .pilotOwnerRequired: return .ownerRequired
@@ -254,7 +250,9 @@ import UIKit
             }
             self.log(mark == .refused ? .pilotRejected : mark)
         }
-        stop(pendingEnd ?? .pilotEnd)
+        let reason = pendingEnd ?? .pilotEnd
+        pendingEnd = nil
+        stop(reason)
     }
 
     // Wait for both the Runner acknowledgement and the OS background
@@ -264,7 +262,8 @@ import UIKit
         status = String(localized: "Opening Muse")
         work.prepareGrace()
         openingMuse = Task { [weak self] in
-            guard let self, self.active, self.foreground else { self?.stop(.pilotLeft); return }
+            guard let self, self.active else { return }
+            guard self.foreground else { self.stop(.pilotLeft); return }
             do {
                 self.activationPending = true
                 try wire.send(.showMuse)
@@ -279,7 +278,9 @@ import UIKit
                 self.log(.pilotMuseReady)
                 if self.phase == .waiting { self.showProgress(.waiting) }
                 self.watchForExit()
-            } catch { self.fail(error) }
+            } catch {
+                if !Task.isCancelled { self.fail(error) }
+            }
         }
     }
 
@@ -323,7 +324,8 @@ import UIKit
     /// Only images returned to the remote client advance its element map.
     /// Intermediate path observations remain inside the two local processes.
     private func execute(_ command: PilotCommand) async throws -> PilotReply {
-        guard active, pendingEnd == nil else { return .refused }
+        guard active else { return .refused }
+        if case .finish = command { log(.pilotFinishRequested) }
         let reply: PilotReply
         if let pendingAction {
             guard command == .screen else {
@@ -411,7 +413,7 @@ import UIKit
         image.beginPath()
         log(.pilotPath)
         for label in path.labels {
-            guard active, pendingEnd == nil, behindTarget else { throw LinkFailure.stopped(.pilotFocusLost) }
+            guard active, behindTarget else { throw LinkFailure.stopped(.pilotFocusLost) }
             guard work.canConfirm(before: until) else { reason = .time; break }
             let choice = image.locate(label)
             guard !ActionReview.singleStepOnly(label), choice.element?.role != .field,
@@ -437,7 +439,7 @@ import UIKit
     /// or local batch may carry a target through a screen transition.
     private func step(_ command: PilotCommand, expected: PilotElement? = nil,
                       until: ContinuousClock.Instant? = nil) async throws -> PilotReply {
-        guard active, pendingEnd == nil else { return .refused }
+        guard active else { return .refused }
         // Muse may decline or request clarification without opening the
         // target. After capture, even a finish must name the current image.
         if case .finish(let key, let conclusion) = command {
@@ -452,7 +454,7 @@ import UIKit
             case .needsConfirmation: log(.pilotNeedsConfirmation)
             case nil: break
             }
-            current = nil
+            beginFinalReply(.pilotEnd)
             return .finished
         }
         var fromMuse = false
@@ -733,13 +735,14 @@ import UIKit
 
     func hiddenForSwitcher() {
         hidden = true
-        if phase == .waiting && !direct { work.prepareGrace() }
+        if pendingEnd == nil && phase == .waiting && !direct { work.prepareGrace() }
     }
 
     func leave() {
         hidden = true
         guard phase != .ended else { return }
         work.enteredBackground()
+        guard pendingEnd == nil else { return }
         if direct {
             leftForTarget = true
             showProgress(.reading)
@@ -776,6 +779,36 @@ import UIKit
         }
     }
 
+    /// A terminal reply gets one send on the existing connection. The Runner
+    /// and its observation are revoked before the transport can suspend.
+    private func beginFinalReply(_ reason: Mark) {
+        pendingEnd = reason
+        revokeRunner()
+        let now = ContinuousClock.now
+        let allowance = UIApplication.shared.applicationState == .background ? work.timeLeft(before: deadline) : 2
+        let until = min(deadline, now + .seconds(min(2, allowance)))
+        replyTimer = Task { [weak self] in
+            do { try await Task.sleep(until: until, clock: .continuous) } catch { return }
+            self?.stop(reason == .pilotEnd ? .pilotConnection : reason)
+        }
+    }
+
+    private func revokeRunner() {
+        marker = ""
+        current = nil
+        currentApp = nil
+        lastPublished = nil
+        try? wire?.send(.cancel)
+        wire?.close()
+        wire = nil
+        pendingAction?.cancel()
+        pendingAction = nil
+        openingMuse?.cancel()
+        openingMuse = nil
+        watching?.cancel()
+        watching = nil
+    }
+
     func stop(_ reason: Mark = .pilotStopped) {
         guard phase != .ended else { return }
         phase = .ended
@@ -784,8 +817,11 @@ import UIKit
         // the missing acknowledgement. Never infer "not installed".
         let lostOpening = activationPending && reason == .pilotLost
         result = inDoubt ? .pilotUnknown : (lostOpening ? .pilotAppUnavailable : reason)
-        marker = ""
-        current = nil
+        if pendingEnd != nil { log(.pilotReplyUnconfirmed) }
+        pendingEnd = nil
+        replyTimer?.cancel()
+        replyTimer = nil
+        revokeRunner()
         if reason == .pilotFocusLost && roaming && !direct { log(.pilotBeforeOpen) }
         log(reason)
         if lostOpening { log(.pilotAppUnavailable) }
@@ -793,20 +829,10 @@ import UIKit
         journal.pilotEnded()
         session?.close()
         session = nil
-        try? wire?.send(.cancel)
-        wire?.close()
-        wire = nil
-        pendingAction?.cancel()
-        pendingAction = nil
         worker?.cancel()
         worker = nil
         timer?.cancel()
         timer = nil
-        openingMuse?.cancel()
-        openingMuse = nil
-        watching?.cancel()
-        watching = nil
-        lastPublished = nil
         let dismissing = live.finish()
         work.finish(success: reason == .pilotDone || reason == .pilotEnd,
                     dismissing: reason == .backgroundEnded ? nil : dismissing)

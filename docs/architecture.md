@@ -23,6 +23,8 @@ The registration and link protocols follow the [Muse Gadget SDK](https://github.
 5. Each accepted input is tied to one current frame. The Runner checks foreground state, screen stability and the proposed contact. MuseMouse rechecks cancellation and the remaining time before committing that input. The Runner reports the return from XCTest separately from the result of reading the next screen.
 6. Completion, expiry, user stop or loss of the expected app closes the session. An input interrupted after commitment has an unknown outcome. The user should inspect the target app before trying again. There is no replay or background restart.
 
+Accepting `phone.finish` or returning a terminal error revokes the Runner and discards the current image and element map before sending the reply. The existing connection gets one send, bounded by two seconds and the remaining session and background time. Stop and expiry still apply during this interval. A successful local write cannot prove the peer received the reply.
+
 ## Tool contract
 
 | Tool | Inputs | Behavior |
@@ -77,6 +79,8 @@ The custom Live Activity can be disabled by iOS or omitted during signing. Its c
 | Codes | Interpretation |
 | --- | --- |
 | `M20`, `M23`, `M35`, `M30`, `U05` | Opening the link, exchanging greetings, registering and becoming ready |
+| `M43`, `U13` | Finish requested, then normal local completion. A rejected request can be followed by `U26` or `U98` instead |
+| `M44` | The host could not confirm sending the terminal reply. The Runner was already revoked |
 | `M60`–`M62`, `M63`–`M70` | Gateway routing failure and possible wake or recovery. A routing failure alone does not identify the cause |
 | `U57`, `U58`, `U59`, `U20`, `U63` | Automatic session, Muse is visible, target requested, Runner is about to activate it, target entered |
 | `U07`, `U12` | Screen checked locally, image transmitted to the peer |
