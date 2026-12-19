@@ -1,52 +1,76 @@
 import Foundation
 
-/// The user authorized a finite, supervised time window. Its elapsed time
-/// is measurable even while the owner is composing a request. Never invent
-/// a number of steps or imply that an input has succeeded.
+/// A display projection only. Neither input authorization nor the session
+/// timer reads this clock. A later estimate cannot restore displayed time.
 struct PilotProgress {
-    enum Stage: Equatable {
-        case connecting, waiting, opening, reading, sending, thinking, checking
+    typealias Instant = ContinuousClock.Instant
+    let started: Instant
+    private let startDate: Date
+    private(set) var deadline: Instant
+    private var status = SessionStatus.working
 
-        var title: String {
-            switch self {
-            case .connecting: String(localized: "Connecting to Muse")
-            case .waiting: String(localized: "Waiting for a request")
-            case .opening: String(localized: "Opening an app")
-            case .reading: String(localized: "Checking the screen")
-            case .sending: String(localized: "Sharing the screen")
-            case .thinking: String(localized: "Waiting for Muse")
-            case .checking: String(localized: "Checking the input")
-            }
+    init(started: Instant, startDate: Date? = nil) {
+        self.started = started
+        self.startDate = startDate ?? Date.now.addingTimeInterval(Instant.now.duration(to: started) / .seconds(1))
+        deadline = started + .seconds(PilotGrant.lifetime)
+    }
+
+    mutating func update(_ phase: PilotRequestLifecycle.Phase, deadline limit: Instant, at now: Instant = .now) {
+        guard status.active else { return }
+        deadline = min(deadline, limit)
+        switch phase {
+        case .working, .returningToMuse: status = .working
+        case .waiting: status = .waiting
+        case .ended: status = now >= deadline ? .outOfTime : .ended
         }
+    }
+
+    func status(at now: Instant) -> SessionStatus {
+        status.displayed(expired: now >= deadline)
+    }
+
+    /// Project once from the original start for system-rendered timers.
+    var window: ClosedRange<Date> {
+        let seconds = max(0, started.duration(to: deadline) / .seconds(1))
+        return startDate...startDate.addingTimeInterval(seconds)
+    }
+
+    /// The system displays a static string between progress reports. Use the
+    /// same projected deadline as the timer, even if a report arrives late.
+    func systemSubtitle(for status: SessionStatus, locale: Locale = .autoupdatingCurrent,
+                        timeZone: TimeZone = .autoupdatingCurrent, bundle: Bundle = .main) -> String {
+        guard status.active else { return String(localized: "Session ended", bundle: bundle) }
+        let style = Date.FormatStyle(date: .omitted, time: .standard, locale: locale, timeZone: timeZone)
+        let time = window.upperBound.formatted(style)
+        return String(localized: "Ends by \(time)", bundle: bundle)
     }
 
     struct Report: Equatable {
         let elapsed: Int64
         let remaining: Int64
-        let stage: Stage
+        let status: SessionStatus
         let logSample: Bool
-
-        var subtitle: String { String(localized: "\(stage.title) · Up to \(remaining)s left") }
     }
 
-    let started: ContinuousClock.Instant
-    private var last: Report?
-    private var sample: Int64 = 0
+    /// Throttle system updates independently of the app and Live Activity.
+    struct Reporter {
+        private var last: Report?
+        private var sample: Int64 = 0
 
-    init(started: ContinuousClock.Instant) { self.started = started }
-
-    mutating func report(_ stage: Stage, at now: ContinuousClock.Instant) -> Report? {
-        let elapsed = started.duration(to: now).components.seconds
-        let total = Int64(PilotGrant.lifetime)
-        guard now >= started, elapsed < total else { return nil }
-        if let last {
-            guard elapsed >= last.elapsed,
-                  elapsed > last.elapsed || stage != last.stage else { return nil }
+        mutating func report(_ progress: PilotProgress, at now: Instant) -> Report? {
+            guard now >= progress.started else { return nil }
+            let elapsed = progress.started.duration(to: now).components.seconds
+            let status = progress.status(at: now)
+            let remaining = status.active ? now.duration(to: progress.deadline).components.seconds : 0
+            if let last {
+                guard last.status.active, elapsed >= last.elapsed,
+                      elapsed > last.elapsed || status != last.status || remaining < last.remaining else { return nil }
+            }
+            let shouldLog = elapsed - sample >= 10
+            if shouldLog { sample = elapsed }
+            let report = Report(elapsed: elapsed, remaining: remaining, status: status, logSample: shouldLog)
+            last = report
+            return report
         }
-        let shouldLog = elapsed - sample >= 10
-        if shouldLog { sample = elapsed }
-        let report = Report(elapsed: elapsed, remaining: total - elapsed, stage: stage, logSample: shouldLog)
-        last = report
-        return report
     }
 }

@@ -46,36 +46,19 @@ private struct SessionWidget: Widget {
 
 private extension ActivityViewContext where Attributes == SessionActivity {
     // If iOS suspended the host, the original deadline still expires the UI.
-    var phase: SessionActivity.Phase { isStale ? .ended : state.phase }
+    var phase: SessionStatus { state.phase.displayed(expired: isStale) }
 
     var timerWindow: ClosedRange<Date> {
         let interval = attributes.window
-        let limit = min(interval.upperBound, state.backgroundLimit ?? interval.upperBound)
+        let limit = min(interval.upperBound, state.deadline)
         return interval.lowerBound...max(interval.lowerBound, limit)
-    }
-
-    var title: LocalizedStringKey {
-        switch phase {
-        case .connecting: "Connecting"
-        case .waiting: "Waiting"
-        case .opening: "Opening app"
-        case .reading: "Checking screen"
-        case .sending: "Sharing screen"
-        case .thinking: "Thinking"
-        case .checking: "Verifying"
-        case .ended: "Session ended"
-        }
     }
 
     var symbol: String {
         switch phase {
-        case .connecting: "link"
+        case .working: "gearshape"
         case .waiting: "hourglass"
-        case .opening: "arrow.up.forward.app"
-        case .reading: "viewfinder"
-        case .sending: "square.and.arrow.up"
-        case .thinking: "ellipsis.bubble"
-        case .checking: "scope"
+        case .outOfTime: "timer"
         case .ended: "stop.circle"
         }
     }
@@ -88,7 +71,7 @@ private struct PhaseSymbol: View {
         Image(systemName: context.symbol)
             .font(.system(size: 16, weight: .semibold))
             .foregroundStyle(.cyan)
-            .accessibilityLabel(Text(context.title))
+            .accessibilityLabel(Text(context.phase.title))
     }
 }
 
@@ -98,7 +81,7 @@ private struct PhaseLabel: View {
     var body: some View {
         HStack(spacing: 8) {
             PhaseSymbol(context: context).accessibilityHidden(true)
-            Text(context.title).font(.headline).lineLimit(1).minimumScaleFactor(0.75)
+            Text(context.phase.title).font(.headline).lineLimit(1).minimumScaleFactor(0.75)
         }
     }
 }
@@ -110,7 +93,7 @@ private struct Countdown: View {
 
     var body: some View {
         // At limited width each compact view fits a 28-point circle.
-        if context.phase != .ended && !(compact && limited) {
+        if context.phase.active && !(compact && limited) {
             let timer = Text(timerInterval: context.timerWindow, showsHours: false)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 if !compact {
@@ -135,7 +118,7 @@ private struct Controls: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            if context.phase != .ended {
+            if context.phase.active {
                 ProgressView(timerInterval: context.timerWindow) {
                     EmptyView()
                 } currentValueLabel: {
@@ -143,14 +126,12 @@ private struct Controls: View {
                 }
                 .tint(.cyan)
                 .accessibilityHidden(true)
-            }
-            HStack {
-                Text("Screen checks · \(context.state.checks)")
-                    .font(.subheadline.weight(.medium)).monospacedDigit()
-                    .contentTransition(.numericText())
-                    .lineLimit(2).minimumScaleFactor(0.75)
-                Spacer(minLength: 4)
-                if context.phase != .ended {
+
+                HStack {
+                    Text("Go Home to stop")
+                        .font(.subheadline.weight(.medium))
+                        .lineLimit(2).minimumScaleFactor(0.75)
+                    Spacer(minLength: 4)
                     Button(intent: StopSessionIntent(activityID: context.activityID)) {
                         Label("Stop", systemImage: "stop.fill")
                             .font(.headline).labelStyle(.titleAndIcon).foregroundStyle(.white)
@@ -166,3 +147,30 @@ private struct Controls: View {
         }
     }
 }
+
+#if DEBUG
+// Preview only. No session, network connection or input grant is created.
+private enum ProgressFixture {
+    static let start = Date.now
+    static let session = SessionActivity(window: start...start.addingTimeInterval(180))
+    static let working = SessionActivity.ContentState(phase: .working, deadline: start.addingTimeInterval(90))
+    static let waiting = SessionActivity.ContentState(phase: .waiting, deadline: start.addingTimeInterval(26))
+    static let expired = SessionActivity.ContentState(phase: .outOfTime, deadline: start)
+}
+
+#Preview("Lock Screen", as: .content, using: ProgressFixture.session) {
+    SessionWidget()
+} contentStates: {
+    ProgressFixture.working
+    ProgressFixture.waiting
+    ProgressFixture.expired
+}
+
+#Preview("Dynamic Island", as: .dynamicIsland(.expanded), using: ProgressFixture.session) {
+    SessionWidget()
+} contentStates: {
+    ProgressFixture.working
+    ProgressFixture.waiting
+    ProgressFixture.expired
+}
+#endif

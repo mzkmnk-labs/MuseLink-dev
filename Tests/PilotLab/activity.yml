@@ -23,6 +23,7 @@ targets:
     platform: iOS
     sources:
       - path: Models
+      - path: Shared/SessionStatus.swift
       - path: Live
         excludes: [Info.plist]
     settings:
