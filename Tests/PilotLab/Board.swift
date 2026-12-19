@@ -41,6 +41,7 @@ import SwiftUI
             case "--elements": ElementsExercise()
             case "--path", "--partial": PathExercise()
             case "--danger": DangerExercise()
+            case "--keyboard": KeyboardExercise()
             case "--secure": SecureField("Test only", text: .constant("")).textFieldStyle(.roundedBorder)
             case "--alert": Text("Test only").alert("Pause", isPresented: .constant(true)) { Button("Close") {} }
             default: board
@@ -95,6 +96,17 @@ import SwiftUI
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(red: 0.92, green: 0.95, blue: 1))
         .preferredColorScheme(.light)
+    }
+}
+
+/// A single-app session must stop even for an ordinary software keyboard.
+private struct KeyboardExercise: View {
+    @FocusState private var editing: Bool
+
+    var body: some View {
+        TextField("Test only", text: .constant(""))
+            .textFieldStyle(.roundedBorder)
+            .focused($editing).onAppear { editing = true }
     }
 }
 

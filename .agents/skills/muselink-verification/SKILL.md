@@ -26,7 +26,7 @@ bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --refresh-field --late-fi
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --dense-field --anonymous-field --renamed-field --stale-field --button-field --duplicate-field --replaced-field --reused-field --no-keyboard --custom-panel
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --roam --move --roam-scroll --roam-pages --many
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --page-cycle --pages --row
-bash scripts/test-pilot-loop.sh "$SDK" --alert --secure --no-field --wrong-source --stop
+bash scripts/test-pilot-loop.sh "$SDK" --alert --secure --keyboard --no-field --wrong-source --stop
 # On a Simulator that grants only the short background allowance
 bash scripts/test-pilot-loop.sh "$SDK" --delayed-path --budget
 ```

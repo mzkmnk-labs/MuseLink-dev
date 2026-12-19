@@ -78,21 +78,27 @@ final class MusePilot: XCTestCase {
 
     // Ordinary keyboards are masked in multi-app mode. A secure field or
     // an alert always stops the session, including after a navigation.
-    private static let blocked = NSPredicate(format: "elementType IN %@", [
-        XCUIElement.ElementType.alert.rawValue,
-        XCUIElement.ElementType.secureTextField.rawValue
-    ])
+    private static let protected = [XCUIElement.ElementType.alert, .secureTextField]
+    private static let blocked = NSPredicate(format: "elementType IN %@", protected.map(\.rawValue))
+    private static let blockedSingle = NSPredicate(format: "elementType IN %@",
+                                                    (protected + [.keyboard]).map(\.rawValue))
 
     private struct LostForeground: Error {}
 
     private func checkCapture() throws {
         guard following, !waitingInMuse, visible else { throw LostForeground() }
         if springboard.alerts.firstMatch.exists { throw PilotBlock.systemAlert }
-        let blocked = target.descendants(matching: .any).matching(Self.blocked).firstMatch
+        // Query all disallowed roles together. In single-app mode this
+        // includes keyboards. Recheck the mask separately around capture.
+        let predicate = roaming ? Self.blocked : Self.blockedSingle
+        let blocked = target.descendants(matching: .any).matching(predicate).firstMatch
         if blocked.exists {
-            throw blocked.elementType == .secureTextField ? PilotBlock.secureField : PilotBlock.appAlert
+            switch blocked.elementType {
+            case .secureTextField: throw PilotBlock.secureField
+            case .keyboard: throw PilotBlock.keyboardMask
+            default: throw PilotBlock.appAlert
+            }
         }
-        if !roaming && target.keyboards.firstMatch.exists { throw PilotBlock.keyboardMask }
         guard visible else { throw LostForeground() }
     }
 

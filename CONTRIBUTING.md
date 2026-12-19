@@ -68,7 +68,7 @@ bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --refresh-field --late-fi
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --dense-field --anonymous-field --renamed-field --stale-field --button-field --duplicate-field --replaced-field --reused-field --no-keyboard --custom-panel
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --roam --move --roam-scroll --roam-pages --many
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --page-cycle --pages --row
-bash scripts/test-pilot-loop.sh "$SDK" --alert --secure --no-field --wrong-source --stop
+bash scripts/test-pilot-loop.sh "$SDK" --alert --secure --keyboard --no-field --wrong-source --stop
 # Optional interactive check, run separately on a Dynamic Island Simulator
 bash scripts/test-pilot-loop.sh "$SDK" --live-stop
 xcrun simctl shutdown "$MUSELINK_TEST_SIMULATOR"
@@ -76,7 +76,7 @@ xcrun simctl shutdown "$MUSELINK_TEST_SIMULATOR"
 
 The `--path-tabs` case opens a test tab bar and follows two Japanese labels in one call. The `--danger` case starts three sessions to check that a simulated Delete button stays untouched through coordinates, an element number and a path.
 
-The field cases check Japanese input against the rendered image and the Runner's readback. `--dense-field` requires the size fallback before the first screen. `--anonymous-field` and `--renamed-field` move a search field before the keyboard appears. `--stale-field` changes the screen before typing and requires a fresh decision. `--pending-field` submits duplicate requests and verifies exactly one app activation, one tap and one text entry.
+In a single-app session, `--keyboard` must withhold the first image and all hints even for a non-secure editor. The field cases check Japanese input against the rendered image and the Runner's readback. `--dense-field` requires the size fallback before the first screen. `--anonymous-field` and `--renamed-field` move a search field before the keyboard appears. `--stale-field` changes the screen before typing and requires a fresh decision. `--pending-field` submits duplicate requests and verifies exactly one app activation, one tap and one text entry.
 
 `--duplicate-field` requires a coordinate tap on a field with a duplicate identifier to stop before commitment. `--button-field`, `--replaced-field`, `--reused-field` and `--no-keyboard` require the Runner to reject text without a second input, even if a replacement control reuses the original role and identifier. `--custom-panel` presents a docked input view without a keyboard role. Its refresh must stop with `U89` and no image payload.
 

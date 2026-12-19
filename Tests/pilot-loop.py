@@ -17,7 +17,7 @@ from Transport.interop import run
 DEVICE = require_simulator()
 HOST = "dev.muselink.lab"
 DRIVER = HOST + ".driver.xctrunner"
-RESTRICTED = ("--secure", "--alert", "--wrong-source")
+RESTRICTED = ("--secure", "--alert", "--keyboard", "--wrong-source")
 TABS = ("--tabs", "--cold-tabs", "--delayed-path", "--from-muse", "--budget")
 BROWSE = ("--scroll", "--pages")
 STOPPED = ("--stop", "--leave", "--no-tab", *RESTRICTED)
@@ -231,7 +231,7 @@ def multi_app(call, reader, mode, wait_for_chat=None):
         return
     if mode == "--roam-secure":
         blocked = call("secure", "phone.open", {"app": "board"})
-        assert not blocked["ok"] and "data_base64" not in str(blocked)
+        assert not blocked["ok"] and "payload" not in blocked and "data_base64" not in str(blocked)
         return
     if mode == "--live-stop":
         observe(call("open", "phone.open", {"app": "board"}), "board")
@@ -589,7 +589,7 @@ def stop_after_first_frame(call, mode):
         time.sleep(1.3)
     response = call("observe", "phone.screen", {})
     if mode in RESTRICTED:
-        assert not response["ok"] and "data_base64" not in str(response)
+        assert not response["ok"] and "payload" not in response and "data_base64" not in str(response)
         return
     assert response["ok"]
     if mode == "--stop":
@@ -664,6 +664,8 @@ def verify_journal(container, started, mode):
                     assert recent[-2:] == ["U88", "U23"]
                 if mode == "--alert":
                     assert recent[-2:] == ["U87", "U23"]
+                if mode == "--keyboard":
+                    assert recent[-2:] == ["U89", "U23"]
                 if mode in ROAMING:
                     assert recent.count("U57") == recent.count("U58") == recent.count("U19") == 1
                     assert not {"U08", "U29", "U30", "U42"}.intersection(recent)
@@ -868,7 +870,7 @@ def exercise(mode, *, install=True, warm=False, method="coordinates"):
         modes[1].with_name("show-keyboard").unlink(missing_ok=True)
     if mode == "--stale-field":
         modes[1].with_name("change-screen").unlink(missing_ok=True)
-    if mode in ("--tabs", "--budget", "--secure", "--alert"):
+    if mode in ("--tabs", "--budget", "--secure", "--alert", "--keyboard"):
         # The owner checks the initial tab or blocked state before starting.
         sim("launch", HOST + ".board")
         time.sleep(1)
