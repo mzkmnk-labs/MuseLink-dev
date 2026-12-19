@@ -50,7 +50,7 @@ import UIKit
     private var timer: Task<Void, Never>?
     private let work = PilotWork()
     private let live = PilotLiveProgress()
-    private var ownerRequired = false
+    private var pendingEnd: Mark?
     private var lastPublished: [PilotElement]?
     private var askingMuse = false
     private var direct = false
@@ -175,7 +175,7 @@ import UIKit
 
     private func fail(_ error: Error) {
         guard phase != .ended else { return }
-        if ownerRequired { stop(.pilotOwnerRequired); return }
+        if let pendingEnd { stop(pendingEnd); return }
         if case LinkFailure.stopped(let code) = error {
             if code == .unpaired { _ = PairingVault.forget() }
             stop(code)
@@ -189,14 +189,14 @@ import UIKit
         let connection = GadgetSession(record: record, roaming: roaming, pilot: { [weak self] command in
             guard let self else { return .refused }
             do { return try await self.execute(command) }
-            catch LinkFailure.stopped(.pilotOwnerRequired) {
-                // No gesture can follow this response. Deliver the reason
-                // before closing the remote connection, even for a path.
-                self.ownerRequired = true
+            catch LinkFailure.stopped(let reason) where reason == .pilotOwnerRequired || reason == .pilotTooLittleTime {
+                // Revoke the Runner first, then try to send the reason.
+                // A partially completed path must never be retried.
+                self.pendingEnd = reason
                 self.current = nil
                 try? self.wire?.send(.cancel)
                 self.wire?.close()
-                return .ownerRequired
+                return reason == .pilotOwnerRequired ? .ownerRequired : .timeLimit
             }
             catch { self.fail(error); return .refused }
         })
@@ -236,7 +236,7 @@ import UIKit
             }
             self.log(mark == .refused ? .pilotRejected : mark)
         }
-        stop(ownerRequired ? .pilotOwnerRequired : .pilotEnd)
+        stop(pendingEnd ?? .pilotEnd)
     }
 
     // Wait for both the Runner acknowledgement and the OS background
@@ -305,7 +305,7 @@ import UIKit
     /// Only images returned to the remote client advance its element map.
     /// Intermediate path observations remain inside the two local processes.
     private func execute(_ command: PilotCommand) async throws -> PilotReply {
-        guard active, !ownerRequired else { return .refused }
+        guard active, pendingEnd == nil else { return .refused }
         let reply: PilotReply
         switch command {
         case .ownerRequired: throw LinkFailure.stopped(.pilotOwnerRequired)
@@ -325,7 +325,10 @@ import UIKit
         }
         let items = image.details?.elements ?? []
         image.delta = PilotDelta(current: items, previous: lastPublished)
-        image.secondsLeft = Int(work.timeLeft(before: deadline))
+        let remaining = work.timeLeft(before: deadline)
+        image.secondsLeft = Int(remaining)
+        image.inputWindow = PilotBudget.inputWindow(remaining: remaining,
+                                                    frameAge: observed.duration(to: .now) / .seconds(1))
         lastPublished = items
         return .image(image)
     }
@@ -341,7 +344,7 @@ import UIKit
         image.beginPath()
         log(.pilotPath)
         for label in path.labels {
-            guard active, !ownerRequired, behindTarget else { throw LinkFailure.stopped(.pilotFocusLost) }
+            guard active, pendingEnd == nil, behindTarget else { throw LinkFailure.stopped(.pilotFocusLost) }
             guard work.canConfirm(before: until) else { reason = .time; break }
             let choice = image.locate(label)
             guard !ActionReview.singleStepOnly(label), choice.element?.role != .field,
@@ -367,7 +370,7 @@ import UIKit
     /// or local batch may carry a target through a screen transition.
     private func step(_ command: PilotCommand, expected: PilotElement? = nil,
                       until: ContinuousClock.Instant? = nil) async throws -> PilotReply {
-        guard active, !ownerRequired else { return .refused }
+        guard active, pendingEnd == nil else { return .refused }
         // Muse may decline or request clarification without opening the
         // target. After capture, even a finish must name the current image.
         if case .finish(let key, let conclusion) = command {
@@ -415,7 +418,7 @@ import UIKit
         case .open(let key, let id):
             guard roaming, key == current?.frame, hasFrame == (key != nil),
                   PilotDestination.resolve(id) == id else { log(.pilotInvalid); return .refused }
-            if hasFrame && .now >= observed + .seconds(PilotGrant.freshness - 3) {
+            if hasFrame && .now >= observed + .seconds(PilotBudget.frameWindow) {
                 throw LinkFailure.stopped(.pilotSlow)
             }
             guard work.canConfirm(before: deadline) else { throw LinkFailure.stopped(.pilotTooLittleTime) }
@@ -435,7 +438,7 @@ import UIKit
                 log(.pilotInvalid)
                 return .refused
             }
-            guard .now < observed + .seconds(PilotGrant.freshness - 3) else { throw LinkFailure.stopped(.pilotSlow) }
+            guard .now < observed + .seconds(PilotBudget.frameWindow) else { throw LinkFailure.stopped(.pilotSlow) }
             if remote { log(.pilotDecision) }
             showProgress(.checking)
             if case .type = motion {
@@ -524,12 +527,12 @@ import UIKit
         watching = Task { [weak self, deadline] in
             do {
                 let message = try await wire.next(until: deadline)
-                if self?.ownerRequired == true { return message }
+                if self?.pendingEnd != nil { return message }
                 if message == .leftApp { self?.stop(.pilotFocusLost) }
                 else if self?.exchanging != true { self?.stop(.pilotLost) }
                 return message
             } catch {
-                if self?.ownerRequired != true { self?.stop(.now >= deadline ? .pilotTimeout : .pilotLost) }
+                if self?.pendingEnd == nil { self?.stop(.now >= deadline ? .pilotTimeout : .pilotLost) }
                 throw error
             }
         }

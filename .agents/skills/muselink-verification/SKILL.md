@@ -24,6 +24,8 @@ With the dedicated Simulator and SDK environment from the contributor guide, run
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --elements --path --path-tabs --partial --danger
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --roam --move --roam-scroll --roam-pages --many
 bash scripts/test-pilot-loop.sh "$SDK" --alert --secure --no-field --wrong-source --stop
+# On a Simulator that grants only the short background allowance
+bash scripts/test-pilot-loop.sh "$SDK" --delayed-path --budget
 ```
 
 The lab substitutes its own chat and target apps. A successful path records one `U10` and `U48` per executed step while only the first and last `U12` are shared. The Japanese tab path checks three screens locally and shares two. Selecting Delete by coordinates, element number or path must always end with `U69` and zero commits. A matched field records `U74`. Inspect failed stage codes before changing tests. Do not relax privacy assertions or extend grants to hide failures.

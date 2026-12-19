@@ -191,6 +191,16 @@ extension PilotTests {
         expectEqual(PilotBudget.remaining(session: 90, graceSpent: 27, estimate: 20), 0)
         expect(PilotBudget.canBegin(4))
         for time: Double in [0, 3.5, .nan, .infinity] { expect(!PilotBudget.canBegin(time)) }
+        expectEqual(PilotBudget.inputWindow(remaining: 12, frameAge: 0), 8)
+        expectEqual(PilotBudget.inputWindow(remaining: 180, frameAge: 5), 32)
+        expectEqual(PilotBudget.inputWindow(remaining: 4.49, frameAge: 0), 0)
+        expectEqual(PilotBudget.inputWindow(remaining: 4.5, frameAge: 0), 1)
+        for age: Double in [-1, 37, 50, .nan, .infinity] {
+            expectEqual(PilotBudget.inputWindow(remaining: 180, frameAge: age), 0)
+        }
+        for time: Double in [0, 3.5, .nan, .infinity] {
+            expectEqual(PilotBudget.inputWindow(remaining: time, frameAge: 0), 0)
+        }
     }
 
     private static func screenPayloads() throws {
@@ -203,7 +213,7 @@ extension PilotTests {
         let hints = ["Unshared", "••••", "123456", "a@b"].map { PilotWord(label: $0, center: spot) }
         var image = PilotObservation(frame: frame, jpeg: Data([1]), words: hints, remaining: nil,
                                      changed: true, details: details, delta: PilotDelta(current: items, previous: nil),
-                                     path: .init(completed: 2, reason: .complete), secondsLeft: 12)
+                                     path: .init(completed: 2, reason: .complete), secondsLeft: 12, inputWindow: 8)
         func payload() -> [String: Any] {
             PilotReply.image(image).message(id: "test")["payload"] as? [String: Any] ?? [:]
         }
@@ -214,6 +224,7 @@ extension PilotTests {
         expectEqual(result["elements_reset"] as? Bool, true)
         expectEqual(result["input_verification"] as? String, "matched")
         expectEqual(result["remaining_seconds"] as? Int, 12)
+        expectEqual(result["input_window_seconds"] as? Int, 8)
         expectEqual((result["texts"] as? [Any])?.count, 0)
         for encoded in [data, try JSONSerialization.data(withJSONObject: result)] {
             let text = String(decoding: encoded, as: UTF8.self)
@@ -264,5 +275,12 @@ extension PilotTests {
         let denied = PilotReply.ownerRequired.message(id: "stop")
         expectEqual(denied["ok"] as? Bool, false)
         expect(denied["payload"] == nil)
+        let expired = PilotReply.timeLimit.message(id: "end")
+        expectEqual(expired["ok"] as? Bool, false)
+        expect(expired["payload"] == nil)
+        expect((expired["error"] as? String)?.contains("Too little time") == true)
+        for guide in [PilotControl.guide, PilotControl.roamingGuide] {
+            expect(guide.contains("input_window_seconds") && guide.contains("phone.path"))
+        }
     }
 }

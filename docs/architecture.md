@@ -49,7 +49,9 @@ Coordinates are normalized to 0–1000 from the top-left corner of the entire im
 
 ## Timing and control
 
-The monotonic session clock starts before connecting. It allows **up to 180 seconds**, including the time spent writing a request. Frames expire after 40 seconds, with an earlier host cutoff for input. A single Runner exchange has up to 22 seconds and an entire path up to 36 seconds. Each precommit needs over 3.5 seconds left for a result. Remaining time is an estimate.
+The monotonic session clock starts before connecting. It allows **up to 180 seconds**, including the time spent writing a request. Frames expire after 40 seconds, with an earlier host cutoff for input. A single Runner exchange has up to 22 seconds and an entire path up to 36 seconds. Each precommit needs over 3.5 seconds left for a result.
+
+Each image includes two estimates at the time of the response. `remaining_seconds` covers the session and the current iOS allowance. `input_window_seconds` also accounts for the host's frame age limit and the 3.5-second reserve. Both are rounded down. Delivery, decision and local validation take time, so neither guarantees that a gesture can complete. Prefer one `phone.path` for clearly named navigation in one app. Stop when the window is zero. If a time check rejects a new input with `U51`, MuseLink revokes the Runner and attempts to report the reason before disconnecting. Earlier actions may have run. Do not replay them.
 
 iOS can grant continued processing or provide only a short background allowance. In the latter case MuseLink budgets at most 26 seconds of background time, also respecting the current system estimate. It never requests location or plays silent audio to stay alive. Socket pings check liveness during a session. Only initial connection recovery has bounded retries. The Runner never restarts automatically.
 

@@ -55,6 +55,7 @@ enum ActionReview {
 /// Reserve enough time for one input acknowledgement and a fresh observation.
 struct PilotBudget {
     static let confirmationReserve = 3.5
+    static let frameWindow = PilotGrant.freshness - 3
     static let pathSeconds = 36
     static let exchangeSeconds = 22
     static let graceCap = 26.0
@@ -66,5 +67,12 @@ struct PilotBudget {
 
     static func canBegin(_ remaining: TimeInterval) -> Bool {
         remaining.isFinite && remaining > confirmationReserve
+    }
+
+    /// Conservative whole seconds before either the frame or the input
+    /// budget runs out. This is a hint, never permission for a gesture.
+    static func inputWindow(remaining: TimeInterval, frameAge: TimeInterval) -> Int {
+        guard canBegin(remaining), frameAge.isFinite, frameAge >= 0 else { return 0 }
+        return Int(max(0, min(frameWindow - frameAge, remaining - confirmationReserve)))
     }
 }

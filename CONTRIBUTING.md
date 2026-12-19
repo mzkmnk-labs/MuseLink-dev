@@ -70,6 +70,8 @@ xcrun simctl shutdown "$MUSELINK_TEST_SIMULATOR"
 
 The `--path-tabs` case opens a test tab bar and follows two Japanese labels in one call. The `--danger` case starts three sessions to check that a simulated Delete button stays untouched through coordinates, an element number and a path.
 
+To measure latency, run `bash scripts/test-pilot-loop.sh "$SDK" --delayed-path --budget --tabs --cold-tabs`. Both `--delayed-path` and `--cold-tabs` start a stopped test app and wait 10.5 seconds after receiving its first image. The path checks the intermediate screen locally. The individual taps in `--cold-tabs` wait another 6.5 seconds after receiving the second image. This stress test fails if a slow launch leaves too little time to reach the last tab. Compare it with `--tabs`, which prelaunches the same fixture. Separately, `--budget` requires the short iOS allowance and expects a time-limit reply with no second input.
+
 Keep the selected Simulator idle during automated scenarios. For the separate `--live-stop` scenario, enable Live Activities and leave the synthetic Board visible. When the terminal asks, expand the Dynamic Island and tap **Stop**. This case expects the short background allowance and the custom Live Activity. It checks for a stop before any input. If iOS grants the system-managed progress display instead, test its cancellation separately.
 
 Warm fixtures prelaunch only test apps to separate cold startup cost from a short background grant. Omit that flag to measure cold launches. The optional `--home` and `--stale` scenarios require the `axe` Simulator CLI. A result with a local peer establishes the tested UI behavior only. It cannot confirm a real Muse request, provisioning, Bluetooth registration or system Live Activity presentation.

@@ -18,7 +18,7 @@ DEVICE = require_simulator()
 HOST = "dev.muselink.lab"
 DRIVER = HOST + ".driver.xctrunner"
 RESTRICTED = ("--secure", "--alert", "--wrong-source")
-TABS = ("--tabs", "--cold-tabs", "--from-muse", "--budget")
+TABS = ("--tabs", "--cold-tabs", "--delayed-path", "--from-muse", "--budget")
 BROWSE = ("--scroll", "--pages")
 STOPPED = ("--stop", "--leave", "--no-tab", *RESTRICTED)
 TRANSFER = {"--roam-scroll": ("--scroll", "RIVER", "SUMMIT", "up"),
@@ -70,6 +70,8 @@ def pixels(reply, reader, frames):
     assert reply["ok"], "UI session rejected the step"
     payload = reply["payload"]
     assert payload["format"] == "jpeg-base64" and payload["frame"] not in frames
+    window, remaining = payload["input_window_seconds"], payload["remaining_seconds"]
+    assert type(window) is int and 0 <= window <= min(37, max(0, remaining - 3))
     frames.add(payload["frame"])
     jpeg = base64.b64decode(payload["data_base64"], validate=True)
     assert jpeg.startswith(b"\xff\xd8") and jpeg.endswith(b"\xff\xd9")
@@ -364,7 +366,7 @@ def choose_from_pixels(call, reader, mode):
         reply = tap(call, payload, best, f"step-{len(frames)}")
 
 
-def tabs(call, reader, delays=(10.5, 6.5), *, late=False, roaming=False):
+def tabs(call, reader, delays=(10.5, 6.5), *, late=False, roaming=False, batch=False):
     frames = set()
     requested = time.monotonic()
     reply = call("start", "phone.open", {"app": "board"}) if roaming else call("observe", "phone.screen", {})
@@ -394,9 +396,21 @@ def tabs(call, reader, delays=(10.5, 6.5), *, late=False, roaming=False):
         near_expiry = late and len(frames) == 2
         decision = requested + 23.6 if near_expiry else received + latency
         time.sleep(max(0, decision - time.monotonic()))
+        if batch:
+            # Same cold start and first decision as --cold-tabs. Local
+            # navigation avoids a second model decision and image transfer.
+            assert len(frames) == 1
+            args = {"frame": payload["frame"], "labels": "ストップウォッチ → タイマー"}
+            image, rows = pixels(call("route", "phone.path", args), reader, frames)
+            assert image["path"] == {"completed": 2, "status": "complete"}
+            assert image["input_performed"] and image["screen_changed"]
+            assert len(frames) == 2 and any(row["value"] == "TIMER" for row in rows)
+            assert call("end", "phone.finish", {"frame": image["frame"], "outcome": "complete"})["ok"]
+            return
         reply = tap(call, payload, options[0], f"tab-{len(frames)}")
         if near_expiry:
-            assert not reply["ok"] and "data_base64" not in str(reply)
+            assert not reply["ok"] and "payload" not in reply
+            assert "Too little time" in reply["error"] and "Do not retry" in reply["error"]
             return
 
 
@@ -586,7 +600,9 @@ def verify_journal(container, started, mode):
                 assert events == sequence
                 captures = expected + visible + int(mode == "--stale")
                 assert recent.count("U07") == captures
-                assert recent.count("U12") == {"--path": 2, "--partial": 3}.get(mode, captures)
+                assert recent.count("U12") == {"--path": 2, "--delayed-path": 2, "--partial": 3}.get(mode, captures)
+                if mode == "--delayed-path":
+                    assert recent.count("U72") == 1 and "U73" not in recent
                 assert recent.count("U37") + recent.count("U38") == int(mode == "--stale")
                 if mode in CONTROLS:
                     assert not {"U29", "U30", "U42"}.intersection(recent)
@@ -678,6 +694,8 @@ def exercise(mode, *, install=True, warm=False, method="coordinates"):
     indicator = flag.with_name("pilot-danger")
     indicator.unlink(missing_ok=True)
     board = TRANSFER[mode][0] if mode in TRANSFER else mode
+    if mode == "--delayed-path":
+        board = "--cold-tabs"
     if mode in ("--idle-image", "--recover-tabs", "--path-tabs"):
         board = "--from-muse"
     flag.write_text("--secure" if mode == "--roam-secure" else board)
@@ -740,7 +758,7 @@ def exercise(mode, *, install=True, warm=False, method="coordinates"):
                             time.sleep(2.2)
                             return tabs(call, reader, (2.2, 2.2))
                         if mode in TABS:
-                            return tabs(call, reader, late=mode == "--budget")
+                            return tabs(call, reader, late=mode == "--budget", batch=mode == "--delayed-path")
                         return choose_from_pixels(call, reader, mode)
                     run(Mailbox(folder), pilot=True, observe=observe, roaming=mode in ROAMING)
                 finally:

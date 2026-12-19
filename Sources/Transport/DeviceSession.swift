@@ -313,7 +313,7 @@ import Foundation
                 try await send(channel.reportPilot(reply, for: id), on: ws)
                 switch reply {
                 case .image: try emit(.pilotSent, to: report)
-                case .ownerRequired, .finished: return
+                case .ownerRequired, .timeLimit, .finished: return
                 case .refused: try emit(.refused, to: report)
                 case .chooseApp: break
                 }

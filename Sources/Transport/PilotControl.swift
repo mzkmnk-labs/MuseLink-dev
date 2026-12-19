@@ -19,7 +19,8 @@ enum PilotControl {
     You cannot see the owner's chat. Only the app you request is shared. To switch to another app,
     use phone.open(app, frame) with the latest frame. phone.screen refreshes the current app only.
     To enter text, phone.tap a visible ordinary editable field, then phone.type(frame, text) on the
-    resulting image only if can_type is true. Check the new image. One line, up to 256 characters. No Return,
+    resulting image only if can_type is true. Check input_verification and the image. If different or
+    unavailable, do not retype automatically. One line, up to 256 characters. No Return,
     passwords or keyboard taps. A keyboard can appear masked. Keep track of the request across apps.
     Inspect each tool result before continuing. There is no action count limit. The session expires in up to 3 minutes.
     """ + "\n" + instructions
@@ -44,8 +45,10 @@ enum PilotControl {
     When elements_reset is true replace your element list. Otherwise apply only the changed
     elements and removed_elements to the previous list for this app. Use phone.tap(frame, element)
     for a numbered visible control. Never reuse a number across apps. phone.screen resets the list.
-    For an unambiguous same-app sequence of simple navigation labels, phone.path accepts labels
-    separated by →. Check path.completed, path.status and the final image. Never repeat a partial path.
+    remaining_seconds estimates session time. input_window_seconds estimates time for the next input
+    before network and review costs. If zero, finish. For clear same-app navigation, prefer phone.path
+    with exact labels separated by → to avoid an extra round trip (e.g. ストップウォッチ → タイマー).
+    Check path.completed, path.status and the final image. Never repeat a partial path.
     Never batch confirmations, form submissions, edits or switches in a path.
     A payment, deletion or Wallet handoff ends the session. Leave it to the owner.
     Check the entire request, including any steps after the first. Finish with outcome complete
@@ -72,7 +75,7 @@ enum PilotControl {
         var commands: [String: Any] = [
             "phone.screen": tool(roaming ? "Refresh the app opened via phone.open. Before any image choose the app with phone.open first." :
                 "For iPhone requests like “use my phone” or 「スマホ操作して」, use this when ready to act. You decide if clarification or confirmation is needed. Opens the selected app and returns its JPEG and frame ID.", [:]),
-            "phone.path": tool("Tap 1 to 20 unique visible labels in the same app. Stops on uncertainty. Use only for navigation. Check path.status and the final screen.",
+            "phone.path": tool("Prefer this for a known sequence of 1 to 20 navigation labels in one app to save time. Each label must be unique and visible at its step. Check path.status and the final screen.",
                 ["frame": frame, "labels": field("One string of exact labels in order, for example Stopwatch → Timers")]),
             "phone.tap": tool("Tap one visible control by element number OR coordinates. Check input_performed and the new image.",
                               ["frame": frame], optional: ["element": field("A visible control ID", type: "number"), "x": field("Left to right, 22 to 978", type: "number"),
@@ -109,6 +112,7 @@ struct PilotObservation {
     var delta: PilotDelta?
     var path: PilotPathResult?
     var secondsLeft: Int?
+    var inputWindow: Int?
 
     /// A path may end before its first input. Never report an input or
     /// verification inherited from the preceding tool call.
@@ -144,7 +148,7 @@ struct PilotObservation {
 }
 
 enum PilotReply {
-    case image(PilotObservation), finished, refused, chooseApp, ownerRequired
+    case image(PilotObservation), finished, refused, chooseApp, ownerRequired, timeLimit
 
     func message(id: String) -> [String: Any] {
         var result: [String: Any] = ["method": "link.result", "id": id]
@@ -172,6 +176,7 @@ enum PilotReply {
                 payload["path"] = ["completed": path.completed, "status": path.reason.rawValue] as [String: Any]
             }
             if let seconds = current.secondsLeft { payload["remaining_seconds"] = seconds }
+            if let seconds = current.inputWindow { payload["input_window_seconds"] = seconds }
             if let remaining = current.remaining { payload["remaining_inputs"] = remaining }
             if let app = current.app { payload["app"] = app }
             if let canType = current.canType { payload["can_type"] = canType }
@@ -186,6 +191,9 @@ enum PilotReply {
             }
             result["ok"] = true
             result["payload"] = payload
+        case .timeLimit:
+            result["ok"] = false
+            result["error"] = "Session ended. Too little time to verify the next action. Earlier steps may have run. Ask the owner to check the phone. Do not retry."
         case .ownerRequired:
             result["ok"] = false
             result["error"] = "Session ended. The owner must review and act manually. Do not retry."

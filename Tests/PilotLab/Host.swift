@@ -98,7 +98,7 @@ enum PairingVault {
                 for packet in try channel.reportPilot(reply, for: id) { try send(packet) }
                 switch reply {
                 case .image: report(.pilotSent)
-                case .finished, .ownerRequired: finished = true
+                case .finished, .ownerRequired, .timeLimit: finished = true
                 default: break
                 }
             }
