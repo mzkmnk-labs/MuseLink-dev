@@ -23,7 +23,7 @@ BROWSE = ("--scroll", "--pages")
 STOPPED = ("--stop", "--leave", "--no-tab", *RESTRICTED)
 TRANSFER = {"--roam-scroll": ("--scroll", "RIVER", "SUMMIT", "up"),
             "--roam-pages": ("--pages", "FOREST", "OCEAN", "left")}
-DELAYED = ("--late-field", "--anonymous-field", "--renamed-field")
+DELAYED = ("--late-field", "--anonymous-field", "--renamed-field", "--custom-panel")
 FIELDS = ("--refresh-field", "--pending-field", "--dense-field", "--stale-field", *DELAYED)
 UNVERIFIED = ("--button-field", "--replaced-field", "--reused-field", "--no-keyboard")
 ROAMING = (*TRANSFER, "--page-cycle", "--recover-tabs", "--path-tabs", "--idle-image", "--roam", "--move",
@@ -333,6 +333,10 @@ def multi_app(call, reader, mode, wait_for_chat=None):
             assert "phone.screen once" in image["next"]
             (Path(sim("get_app_container", HOST + ".writer", "data")) / "tmp" / "show-keyboard").touch()
             time.sleep(1)
+            if mode == "--custom-panel":
+                rejected = call("panel", "phone.screen", {})
+                assert not rejected["ok"] and "payload" not in rejected
+                return
         else:
             assert image["can_type"] and image["typing_status"] == "ready"
         image, rows = observe(call("refresh", "phone.screen", {}), "writer")
@@ -668,6 +672,7 @@ def verify_journal(container, started, mode):
                         "--live-stop": (0, 1, "U14"), "--page-cycle": (6, 7, "U13"),
                         **{name: (2, 4, "U13") for name in FIELDS},
                         "--stale-field": (2, 5, "U13"),
+                        "--custom-panel": (1, 2, "U23"),
                         **{name: (1, 2 if name == "--button-field" else 3, "U62") for name in UNVERIFIED},
                         "--duplicate-field": (0, 1, "U62"),
                         "--missing": (0, 0, "U61"), "--move": (2, 5, "U13"), "--home": (0, 1, "U44"),
@@ -677,8 +682,13 @@ def verify_journal(container, started, mode):
                         "--chat-exit": (0, 0, "U44"), "--roam-secure": (0, 0, "U23"),
                     }[mode]
                     if mode in DELAYED:
-                        assert recent.count("U83") == recent.count("U78") == recent.count("U77") == 1
-                        assert recent.index("U78") < recent.index("U77") < recent.index("U60")
+                        assert recent.count("U83") == recent.count("U78") == 1
+                        if mode == "--custom-panel":
+                            assert recent[-3:] == ["U06", "U89", "U23"]
+                            assert "U77" not in recent and "U60" not in recent
+                        else:
+                            assert recent.count("U77") == 1
+                            assert recent.index("U78") < recent.index("U77") < recent.index("U60")
                     if mode in UNVERIFIED:
                         reason = {"--button-field": "U93", "--replaced-field": "U95", "--reused-field": "U95",
                                   "--no-keyboard": "U79"}[mode]
@@ -727,7 +737,7 @@ def verify_journal(container, started, mode):
                     assert recent.count("U63") == recent.count("U59") - int(mode == "--missing")
                     if mode != "--missing":
                         assert [c for c in recent if c in {"U59", "U20", "U63"}] == ["U59", "U20", "U63"] * opens
-                    typed = mode in ("--roam", "--move", *FIELDS, *TRANSFER)
+                    typed = mode != "--custom-panel" and mode in ("--roam", "--move", *FIELDS, *TRANSFER)
                     assert recent.count("U60") == int(typed or mode in ("--no-field", *UNVERIFIED)) + int(mode == "--stale-field")
                     if typed:
                         assert recent.count("U74") == 1 and not {"U75", "U76"}.intersection(recent)

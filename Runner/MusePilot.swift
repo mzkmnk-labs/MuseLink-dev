@@ -100,14 +100,17 @@ final class MusePilot: XCTestCase {
     /// moved between queries invalidates the image or the pending gesture.
     private func keyboard() -> PilotKeyboard {
         let keyboards = target.keyboards.allElementsBoundByAccessibilityElement
-        guard !keyboards.isEmpty else { return .hidden }
-        guard roaming, keyboards.count <= 4 else { return .invalid }
+        guard keyboards.isEmpty || (roaming && keyboards.count <= 4) else { return .invalid }
         var frames: [CGRect] = []
         for keyboard in keyboards {
             guard keyboard.exists else { return .invalid }
             frames.append(keyboard.frame)
         }
-        return PilotKeyboard.layout(frames, in: target.frame)
+        let layout = frames.isEmpty ? PilotKeyboard.hidden : PilotKeyboard.layout(frames, in: target.frame)
+        if (layout == .hidden || layout == .visible(1)), ScreenReview.unmaskedPanel(in: target) {
+            return .invalid
+        }
+        return layout
     }
 
     private func read() throws -> PilotFrame {

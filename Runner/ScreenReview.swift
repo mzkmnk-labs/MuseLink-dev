@@ -16,6 +16,41 @@ import UIKit
     private let input: CGRect?
     private let limit: ContinuousClock.Instant
 
+    /// Some input views expose only ordinary containers in an auxiliary
+    /// window. Check for these before OCR, even on the first observation.
+    /// A docked sheet in the editor's own window is not evidence of a panel.
+    static func unmaskedPanel(in app: XCUIApplication) -> Bool {
+        guard app.windows.count > 1 else { return false }
+        guard let root = try? app.snapshot() else { return true }
+        let screen = root.frame
+        var hasEditor = false, hasPanel = false
+        var visited = 0
+        for window in root.children where window.elementType == .window {
+            var editor = false, panel = false
+            var stack: [any XCUIElementSnapshot] = [window]
+            while let item = stack.popLast() {
+                visited += 1
+                guard visited <= 1800 else { return true }
+                switch item.elementType {
+                case .textField, .textView, .searchField, .secureTextField:
+                    if item.frame.intersects(screen) { editor = true }
+                case .keyboard, .key:
+                    if item.frame.intersects(screen) && !item.frame.isEmpty { return true }
+                default:
+                    if item.elementType == .other || item.elementType == .window {
+                        panel = panel || PilotKeyboard.docked(item.frame, in: screen)
+                    }
+                    stack.append(contentsOf: item.children)
+                }
+                if (hasEditor && panel) || (hasPanel && editor) { return true }
+                if editor && panel { break }
+            }
+            hasEditor = hasEditor || editor
+            hasPanel = hasPanel || panel
+        }
+        return false
+    }
+
     init(_ app: XCUIApplication, image: PilotFrame, from: PilotPoint? = nil, through: PilotPoint? = nil) {
         let clock = ContinuousClock.now
         let window = app.frame

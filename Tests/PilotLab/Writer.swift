@@ -16,7 +16,8 @@ import SwiftUI
 
     private var deferred: Bool {
         switch mode {
-        case "--late-field", "--anonymous-field", "--renamed-field", "--no-keyboard", "--replaced-field", "--reused-field": true
+        case "--late-field", "--anonymous-field", "--renamed-field", "--no-keyboard",
+             "--replaced-field", "--reused-field", "--custom-panel": true
         default: false
         }
     }
@@ -117,6 +118,15 @@ private struct DeferredSearch: UIViewRepresentable {
 
     func makeUIView(context: Context) -> UISearchTextField {
         let field = UISearchTextField()
+        if mode == "--custom-panel" {
+            // UIKit presents this in another window without a keyboard role.
+            let panel = UIInputView(frame: CGRect(x: 0, y: 0, width: 390, height: 275), inputViewStyle: .keyboard)
+            let marker = UILabel(frame: CGRect(x: 32, y: 24, width: 300, height: 80))
+            marker.text = "PANEL"
+            marker.font = .boldSystemFont(ofSize: 40)
+            panel.addSubview(marker)
+            field.inputView = panel
+        }
         field.placeholder = "INPUT"
         if mode != "--anonymous-field" { field.accessibilityIdentifier = "lab-private-deferred" }
         field.delegate = context.coordinator

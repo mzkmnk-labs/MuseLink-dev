@@ -11,6 +11,15 @@ enum PilotKeyboard: Equatable {
         return nil
     }
 
+    /// A custom input view can be a docked panel in a separate window
+    /// without a keyboard role. Geometry is a veto, never typing evidence.
+    static func docked(_ box: CGRect, in screen: CGRect) -> Bool {
+        guard !screen.isEmpty, !screen.isInfinite, !box.isEmpty, !box.isInfinite else { return false }
+        let area = box.intersection(screen)
+        return !area.isEmpty && area.width >= screen.width * 0.9 && area.height >= 36 &&
+            area.minY > screen.minY + 8 && area.maxY >= screen.maxY - 8
+    }
+
     static func layout(_ frames: [CGRect], in window: CGRect) -> Self {
         guard !frames.isEmpty else { return .hidden }
         guard !window.isEmpty, !window.isInfinite, window.height.isFinite else { return .invalid }

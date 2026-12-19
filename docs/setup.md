@@ -88,6 +88,7 @@ Home stops the session. Use **Stop** in MuseMouse or on its Live Activity when a
 | `P07` / `P12` | Approval expired or Bluetooth disconnected. Restart the helper if it exited. Select MG-mac again and watch the Mac. |
 | `P03` | Account verification failed. Check Muse sign-in and connectivity. No file was created. |
 | `U63` then `U23` before the first `U07` | The app opened but no screen was shared. Check the preceding code in **Activity → Copy latest session**. Handle any system prompt (`U86`), app alert (`U87`) or secure field (`U88`) yourself. For `U89`–`U91`, check the keyboard, portrait orientation and screen stability. |
+| `U89` then `U23` after tapping a field | The Runner could not verify the keyboard mask. Some custom input panels appear in a separate window. The affected image was withheld. Check the field and complete the step yourself. |
 | `U20` with no `U63` | The Runner started activating the app but has not confirmed it in front. While `input_pending` is true, Muse should use only `phone.screen` to collect the result. Do not open the app again during this wait. |
 | `U28` | The app looked unchanged after input. Check the page and any row actions before continuing. A horizontal swipe can act on a list item even when there is no visible change. Do not repeat the gesture automatically. |
 | `U51` or `U65` / `M42` | Time ran short or iOS ended background execution. Check the app first. Earlier steps may have run. For a new request, ask only for the remaining steps. A clear sequence of tab names in one app can use a single call. |

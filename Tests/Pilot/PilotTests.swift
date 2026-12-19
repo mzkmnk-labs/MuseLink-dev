@@ -483,6 +483,12 @@ import UIKit
         expectEqual(PilotKeyboard.layout([hardware, panel, other], in: window), .visible(0.5))
         expectEqual(PilotKeyboard.layout([other, panel, hardware], in: window), .visible(0.5))
         expectEqual(PilotKeyboard.layout([panel], in: .zero), .invalid)
+        expect(PilotKeyboard.docked(panel, in: window))
+        expect(PilotKeyboard.docked(CGRect(x: 0, y: 778, width: 400, height: 42), in: window))
+        for box in [CGRect.zero, .infinite, .null, window, hardware, panel.offsetBy(dx: 0, dy: -50),
+                    CGRect(x: 0, y: 420, width: 150, height: 400)] {
+            expect(!PilotKeyboard.docked(box, in: window))
+        }
         for bad: CGRect in [.zero, .null, .infinite, window, CGRect(x: 0, y: CGFloat.nan, width: 30, height: 20)] {
             expectEqual(PilotKeyboard.layout([panel, bad], in: window), .invalid)
         }
