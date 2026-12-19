@@ -1,0 +1,71 @@
+name: PilotLab
+options:
+  deploymentTarget:
+    iOS: "27.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    SUPPORTED_PLATFORMS: iphonesimulator
+    GENERATE_INFOPLIST_FILE: YES
+    TARGETED_DEVICE_FAMILY: "1"
+    DEVELOPMENT_TEAM: ""
+targetTemplates:
+  LabApp:
+    type: application
+    platform: iOS
+    settings:
+      base:
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+targets:
+  Chat:
+    templates: [LabApp]
+    sources: [Chat.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.muselink.lab.chat
+  Writer:
+    templates: [LabApp]
+    sources: [Writer.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.muselink.lab.writer
+  Board:
+    templates: [LabApp]
+    sources: [Board.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.muselink.lab.board
+  PilotLab:
+    templates: [LabApp]
+    sources: [Host.swift, Host, Shared, PilotTarget.swift]
+    info:
+      path: Lab-Info.plist
+      properties:
+        UILaunchScreen: {}
+        UIBackgroundModes: [processing]
+        BGTaskSchedulerPermittedIdentifiers: ["dev.muselink.lab.pilot.*"]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.muselink.lab
+  LabDriver:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [MusePilot.swift, ScreenReview.swift, Shared, PilotTarget.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.muselink.lab.driver
+        TEST_HOST: ""
+schemes:
+  LabSuite:
+    build:
+      targets:
+        PilotLab: [test]
+        Board: [test]
+        Chat: [test]
+        Writer: [test]
+        LabDriver: [test]
+    test:
+      targets: [LabDriver]
+      captureScreenshotsAutomatically: false

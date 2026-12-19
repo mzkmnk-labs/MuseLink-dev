@@ -1,0 +1,28 @@
+# The two apps also build on their own with --spec project-core.yml.
+include:
+  - project-core.yml
+
+targets:
+  MuseLink:
+    sources:
+      - path: Models
+    dependencies:
+      - target: MuseProgress
+        embed: true
+    settings:
+      base:
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) MUSELINK_ACTIVITY"
+
+  MuseProgress:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Models
+      - path: Live
+        excludes: [Info.plist]
+    settings:
+      base:
+        INFOPLIST_FILE: Live/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: $(MUSELINK_BUNDLE_ID).progress
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES

@@ -1,0 +1,34 @@
+# Optional system UI check on a dedicated Dynamic Island Simulator.
+include:
+  - project.yml
+settings:
+  base:
+    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "0.1.0"
+targets:
+  PilotLab:
+    sources:
+      - path: Models
+    info:
+      properties:
+        NSSupportsLiveActivities: true
+    settings:
+      base:
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) MUSELINK_ACTIVITY"
+    dependencies:
+      - target: LabProgress
+        embed: true
+  LabProgress:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Models
+      - path: Live
+        excludes: [Info.plist]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Live/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: dev.muselink.lab.progress
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES

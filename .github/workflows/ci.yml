@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Public source and scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Require a GitHub-hosted runner
+        run: test "$RUNNER_ENVIRONMENT" = github-hosted
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check the working tree, scripts and workflow
+        run: |
+          set -euo pipefail
+          python3 -B scripts/check-public.py
+          shellcheck scripts/*.sh Tests/Setup/*.sh
+          curl --fail --location --silent --show-error --retry 3 --max-time 90 \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
+            -o "$RUNNER_TEMP/lint.tar.gz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/lint.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/lint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          # v1.7.12 predates this standard GitHub macOS label.
+          "$RUNNER_TEMP/actionlint" -ignore '^label "xcode-27" is unknown[.]'
+      - name: Scan the checkout with redaction enabled
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error --retry 3 --max-time 90 \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+            -o "$RUNNER_TEMP/gitleaks.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" dir --redact --no-banner .
+
+  swift:
+    name: Swift 6 and both iOS products
+    needs: audit
+    runs-on: xcode-27
+    timeout-minutes: 24
+    steps:
+      - name: Require a GitHub-hosted runner
+        run: test "$RUNNER_ENVIRONMENT" = github-hosted
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Prepare XcodeGen
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -version | grep -E '^Xcode 27([.]|$)'
+          curl --fail --location --silent --show-error --retry 3 --max-time 90 \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip \
+            -o "$RUNNER_TEMP/xcodegen.zip"
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          ditto -xk "$RUNNER_TEMP/xcodegen.zip" "$RUNNER_TEMP/tools"
+          echo "$RUNNER_TEMP/tools/xcodegen/bin" >> "$GITHUB_PATH"
+      - name: Test without accounts, Bluetooth or an attached phone
+        run: |
+          plutil -lint Sources/Info.plist Runner/Info.plist Live/Info.plist Live/*.lproj/*.strings Resources/*.xcprivacy Runner/*.xcprivacy Resources/*.lproj/*.strings
+          make test
+      - name: Build Simulator app and Runner
+        run: make build
+      - name: Compile unsigned iPhone app and Runner
+        run: make device-build
+      - name: Check the optional build without the Live Activity
+        run: |
+          bash scripts/build.sh simulator --without-activity
+          bash scripts/build.sh device --without-activity

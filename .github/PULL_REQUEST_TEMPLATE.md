@@ -1,0 +1,13 @@
+## User-visible change
+
+Describe what a user can do and what still needs testing.
+
+## Evidence
+
+List the checks run and their outcomes. Distinguish an offline peer, a Simulator, unsigned device compilation and a supervised phone session.
+
+## Review
+
+- [ ] No credentials, device identifiers, private captures or generated products are included.
+- [ ] Every affected input path retains consent, freshness, foreground, time and stop checks.
+- [ ] User-facing changes include matching English and Japanese strings and setup guidance when needed.

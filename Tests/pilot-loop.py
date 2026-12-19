@@ -1,0 +1,739 @@
+"""A real UI loop against an offline SDK peer, with no account or network."""
+import base64
+import json
+import os
+import select
+from pathlib import Path
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+from Pilot.simulator import require_simulator
+from Transport.interop import run
+
+DEVICE = require_simulator()
+HOST = "dev.muselink.lab"
+DRIVER = HOST + ".driver.xctrunner"
+RESTRICTED = ("--secure", "--alert", "--wrong-source")
+TABS = ("--tabs", "--cold-tabs", "--from-muse", "--budget")
+BROWSE = ("--scroll", "--pages")
+STOPPED = ("--stop", "--leave", "--no-tab", *RESTRICTED)
+TRANSFER = {"--roam-scroll": ("--scroll", "RIVER", "SUMMIT", "up"),
+            "--roam-pages": ("--pages", "FOREST", "OCEAN", "left")}
+ROAMING = (*TRANSFER, "--recover-tabs", "--idle-image", "--roam", "--move", "--many",
+           "--no-field", "--chat-exit", "--live-stop", "--home", "--roam-secure", "--missing")
+CONTROLS = ("--elements", "--path", "--partial", "--danger")
+WARMABLE = {"--roam", "--move", "--many", "--roam-secure", *TRANSFER, *CONTROLS}
+DECISIONS = ("--decline", "--confirm", "--unchanged", "--row")
+MODES = {"--normal", "--stale", "--handoff", *TABS, *BROWSE, *STOPPED, *DECISIONS, *ROAMING, *CONTROLS}
+
+
+def sim(action, *args, env=None, optional=False):
+    return subprocess.run(["xcrun", "simctl", action, DEVICE, *args], env=env, check=not optional,
+                          timeout=45, capture_output=True, text=True).stdout.strip()
+
+
+class Mailbox:
+    """Only encrypted test frames and the interop fixture's 'done' delimiters."""
+
+    def __init__(self, path):
+        self.path = path
+        self.sent = self.received = 0
+        self.stdin = self.stdout = self
+
+    def write(self, data):
+        part = self.path / "sending"
+        part.write_bytes(data.strip())
+        part.rename(self.path / f"in-{self.sent}")
+        self.sent += 1
+
+    def flush(self):
+        pass
+
+    def readline(self):
+        item = self.path / f"out-{self.received}"
+        deadline = time.monotonic() + 36
+        while time.monotonic() < deadline:
+            if item.is_file():
+                frame = item.read_bytes()
+                item.unlink()
+                self.received += 1
+                return frame
+            time.sleep(.025)
+        raise TimeoutError(f"waiting for test frame {self.received}")
+
+
+def pixels(reply, reader, frames):
+    assert reply["ok"], "UI session rejected the step"
+    payload = reply["payload"]
+    assert payload["format"] == "jpeg-base64" and payload["frame"] not in frames
+    frames.add(payload["frame"])
+    jpeg = base64.b64decode(payload["data_base64"], validate=True)
+    assert jpeg.startswith(b"\xff\xd8") and jpeg.endswith(b"\xff\xd9")
+    # Independent Vision reader for pixel decisions and for checking the
+    # final visible state after a numbered tap or a path.
+    reader.stdin.write(base64.b64encode(jpeg) + b"\n")
+    reader.stdin.flush()
+    assert select.select([reader.stdout], [], [], 35)[0], "test Vision reader timed out"
+    return payload, json.loads(reader.stdout.readline())
+
+
+def tap(call, payload, point, name):
+    return call(name, "phone.tap", {"frame": payload["frame"],
+                "x": round(point["x"] * 1000), "y": round(point["y"] * 1000)})
+
+
+def check_metadata(payload, *private_values):
+    fields = {k: v for k, v in payload.items() if k != "data_base64"}
+    metadata = json.dumps(fields, ensure_ascii=False).casefold()
+    for value in ("lab-private-", *private_values):
+        assert value.casefold() not in metadata, "A fixture identifier or field value leaked into metadata"
+
+
+def check_elements(payload, *, reset):
+    check_metadata(payload, "PINECONE")
+    assert payload["elements_reset"] is reset
+    items, removed = payload["elements"], payload["removed_elements"]
+    assert isinstance(items, list) and isinstance(removed, list)
+    assert len(items) <= 32 and (not reset or not removed)
+    ids = [item["id"] for item in items] + removed
+    assert all(type(number) is int and number > 0 for number in ids)
+    assert len(ids) == len(set(ids))
+    for item in items:
+        assert set(item) == {"id", "role", "label", "x", "y"}
+        assert item["role"] in {"button", "tab", "link", "field", "toggle", "cell"}
+        assert isinstance(item["label"], str) and item["label"].strip()
+        assert 22 <= item["x"] <= 978 and 80 <= item["y"] <= 963
+
+
+def button(payload, label):
+    matches = [item for item in payload["elements"] if item["role"] == "button" and item["label"] == label]
+    assert len(matches) == 1, f"Expected one numbered {label} button"
+    return matches[0]
+
+
+def controls(call, reader, mode, danger_by_id):
+    frames = set()
+    image, rows = pixels(call("first", "phone.screen", {}), reader, frames)
+    check_elements(image, reset=True)
+    if mode == "--danger":
+        target = button(image, "Delete")
+        assert any(row["value"] == "READY" for row in rows)
+        if danger_by_id:
+            reply = call("number", "phone.tap", {"frame": image["frame"], "element": target["id"]})
+        else:
+            # Choose the contact independently from the JPEG.
+            point, = [row for row in rows if row["value"].casefold() == "delete"]
+            reply = tap(call, image, point, "coordinates")
+        assert reply["ok"] is False and "owner" in reply["error"].casefold()
+        assert "data_base64" not in str(reply)
+        return
+    if mode == "--partial":
+        first = button(image, "First")
+        args = {"frame": image["frame"], "labels": "First → Unavailable → Second"}
+        image, rows = pixels(call("partial", "phone.path", args), reader, frames)
+        check_elements(image, reset=False)
+        assert image["path"] == {"completed": 1, "status": "missing"}
+        assert image["input_performed"] and image["screen_changed"]
+        assert image["removed_elements"] == [first["id"]] and button(image, "Second")
+        assert any(row["value"].casefold() == "second" for row in rows)
+        # This sequence stops before a gesture. Its response must not
+        # claim the preceding tap as a new input.
+        skipped = call("manual", "phone.path", {"frame": image["frame"], "labels": "Send → Second"})
+        assert skipped["ok"]
+        payload = skipped["payload"]
+        assert payload["path"] == {"completed": 0, "status": "manual"}
+        assert not payload["input_performed"] and "screen_changed" not in payload
+        assert "input_verification" not in payload and payload["frame"] == image["frame"]
+        assert payload["elements"] == payload["removed_elements"] == []
+        assert call("end", "phone.finish", {"frame": image["frame"], "outcome": "uncertain"})["ok"]
+        return
+    if mode == "--path":
+        first = button(image, "First")
+        assert len(image["elements"]) == 1
+        args = {"frame": image["frame"], "labels": "First → Second → Third"}
+        image, rows = pixels(call("route", "phone.path", args), reader, frames)
+        # The peer never saw Second or Third. Only First can be removed.
+        check_elements(image, reset=False)
+        assert image["elements"] == [] and image["removed_elements"] == [first["id"]]
+        assert image["path"] == {"completed": 3, "status": "complete"}
+        assert len(frames) == 2 and any(row["value"] == "ARRIVED" for row in rows)
+    else:
+        assert mode == "--elements"
+        assert any(item["role"] == "field" for item in image["elements"])
+        assert any(row["value"] == "PINECONE" for row in rows)
+        alpha, move = button(image, "Alpha"), button(image, "Move")
+        args = {"frame": image["frame"], "element": move["id"]}
+        image, rows = pixels(call("move", "phone.tap", args), reader, frames)
+        check_elements(image, reset=False)
+        assert image["input_performed"] and image["screen_changed"]
+        assert len(image["elements"]) == 1 and image["removed_elements"] == [move["id"]]
+        moved = button(image, "Alpha")
+        assert moved["id"] == alpha["id"] and moved["x"] - alpha["x"] > 150
+        assert any(row["value"] == "MOVED" for row in rows)
+        assert not call("stale", "phone.tap", dict(args, element=alpha["id"]))["ok"]
+        assert not call("removed", "phone.tap", dict(args, frame=image["frame"]))["ok"]
+        args = {"frame": image["frame"], "element": alpha["id"]}
+        image, rows = pixels(call("open", "phone.tap", args), reader, frames)
+        check_elements(image, reset=False)
+        assert image["elements"] == image["removed_elements"] == []
+        assert any(row["value"] == "OPENED" for row in rows)
+        print("Verified private field metadata, stable moving ID and removal delta.", flush=True)
+    assert image["input_performed"] and image["screen_changed"]
+    assert call("end", "phone.finish", {"frame": image["frame"], "outcome": "complete"})["payload"]["session_ended"]
+
+
+def multi_app(call, reader, mode, wait_for_chat=None):
+    frames = set()
+
+    def observe(reply, app):
+        image, rows = pixels(reply, reader, frames)
+        assert image["app"] == HOST + "." + app
+        assert "remaining_inputs" not in image
+        if app == "writer":
+            check_metadata(image)
+        return image, rows
+
+    def values(rows):
+        return {row["value"] for row in rows}
+
+    def locate(rows, title):
+        found = [row for row in rows if row["value"] == title]
+        assert len(found) == 1, f"Did not find unique synthetic control {title}"
+        return found[0]
+
+    guide = call("guide", "device.guide", {})["payload"]["guide"]
+    assert "phone.open" in guide and "phone.type" in guide
+    before = call("before", "phone.screen", {})["payload"]
+    assert "next" in before and "data_base64" not in before
+    assert not call("chat", "phone.open", {"app": HOST + ".chat"})["ok"]
+    assert not call("url", "phone.open", {"app": "https://example.invalid"})["ok"]
+    if mode == "--chat-exit":
+        wait_for_chat()
+        sim("terminate", HOST + ".chat")
+        return
+    if mode == "--missing":
+        response = call("missing-app", "phone.open", {"app": "missing"})
+        assert not response["ok"] and "data_base64" not in str(response)
+        return
+    if mode == "--roam-secure":
+        blocked = call("secure", "phone.open", {"app": "board"})
+        assert not blocked["ok"] and "data_base64" not in str(blocked)
+        return
+    if mode == "--live-stop":
+        observe(call("open", "phone.open", {"app": "board"}), "board")
+        print("Expand the Dynamic Island and press Stop now. Leave the Board in front.", flush=True)
+        return
+    if mode == "--home":
+        observe(call("open", "phone.open", {"app": "board"}), "board")
+        subprocess.run(["axe", "button", "home", "--udid", DEVICE], check=True, timeout=18, capture_output=True)
+        return
+    if mode == "--idle-image":
+        _, rows = observe(call("open", "phone.open", {"app": "board"}), "board")
+        assert "ALARM" in values(rows)
+        # Leave the session open without sending a single gesture. This
+        # fixture specifically requires the Simulator's short UIKit grant.
+        return
+    if mode == "--recover-tabs":
+        return tabs(call, reader, (1.3, 1.3), roaming=True)
+    if mode in ("--roam", "--move", *TRANSFER):
+        image, rows = observe(call("board", "phone.open", {"app": "board"}), "board")
+        if mode in TRANSFER:
+            _, origin, destination, direction = TRANSFER[mode]
+            assert origin in values(rows) and destination not in values(rows)
+            args = {"frame": image["frame"], "direction": direction}
+            image, rows = observe(call("advance", "phone.swipe", args), "board")
+            assert image["input_performed"] and image["screen_changed"]
+            assert origin not in values(rows)
+            text = locate(rows, destination)["value"]
+            expected = {text}
+            print("Board: selected the newly visible title in the JPEG after a swipe.", flush=True)
+        else:
+            numbers = [row["value"] for row in rows if re.fullmatch("[0-9]{3}", row["value"])]
+            assert len(numbers) == 4
+            smallest = min(numbers)
+            text, expected = "東京" + smallest, {"TOKYO", smallest}
+            print("Board: selected minimum from four numbers in the JPEG.", flush=True)
+        assert not call("missing", "phone.open", {"app": "writer"})["ok"]
+        stale = image["frame"]
+        image, rows = observe(call("switch", "phone.open", {"app": "writer", "frame": stale}), "writer")
+        assert not call("old", "phone.type", {"frame": stale, "text": "NO"})["ok"]
+        assert not call("old-app", "phone.open", {"frame": stale, "app": "board"})["ok"]
+        assert image["can_type"] is False
+        start = locate(rows, "INPUT")
+        image, rows = observe(tap(call, image, start, "field"), "writer")
+        assert image["input_performed"] and "EDITING" in values(rows)
+        assert image["can_type"] is True
+        if mode == "--move":
+            assert start["y"] - locate(rows, "INPUT")["y"] > .15
+        assert not call("return", "phone.type", {"frame": image["frame"], "text": "ab\n"})["ok"]
+        print("Writer: verified focus from pixels. Testing text input.", flush=True)
+        image, rows = observe(call("text", "phone.type", {"frame": image["frame"], "text": text}), "writer")
+        assert image["input_performed"] and not image["can_type"] and expected.issubset(values(rows))
+        if mode in ("--roam", "--move"):
+            assert image["input_verification"] == "matched"
+            check_metadata(image, text, "東京")
+        print("Verified transferred text in the independent Writer JPEG.", flush=True)
+        if mode == "--move":
+            image, rows = observe(call("back", "phone.open", {"app": "board", "frame": image["frame"]}), "board")
+            assert image["can_type"] is False and smallest in values(rows)
+            print("Verified moving field and return to the original Board.", flush=True)
+    elif mode == "--many":
+        image, rows = observe(call("counter", "phone.open", {"app": "writer"}), "writer")
+        for n in range(7):
+            if n in (0, 2, 5):
+                image, rows = observe(call(f"refresh-{n}", "phone.screen", {}), "writer")
+            image, rows = observe(tap(call, image, locate(rows, "NEXT"), f"next-{n}"), "writer")
+            assert image["input_performed"] and image["screen_changed"]
+            print(f"Verified input {n + 1} on frame {len(frames)}.", flush=True)
+        assert len(frames) == 11 and "DONE" in values(rows)
+    else:
+        image, _ = observe(call("writer", "phone.open", {"app": "writer"}), "writer")
+        assert not call("unfocused", "phone.type", {"frame": image["frame"], "text": "NO"})["ok"]
+        return
+    assert call("end", "phone.finish", {"frame": image["frame"], "outcome": "complete"})["ok"]
+
+
+def choose_from_pixels(call, reader, mode):
+    if mode == "--handoff":
+        for _ in range(2):
+            sim("launch", HOST + ".board")
+            time.sleep(1.1)
+            sim("launch", HOST)
+            time.sleep(1.1)
+    reply = call("observe", "phone.screen", {})
+    frames = set()
+    previous = None
+    step = 0
+    while step <= 3:
+        payload, rows = pixels(reply, reader, frames)
+        correction = mode == "--stale" and len(frames) == 2
+        assert "remaining_inputs" not in payload
+        if correction:
+            assert payload["input_performed"] is False
+            assert payload["reason"] == "screen_changed_before_input"
+            assert "screen_changed" not in payload
+        else:
+            assert payload.get("input_performed") is (True if step else None)
+            assert payload.get("screen_changed") is (True if step else None)
+        assert not any(row["value"] == "FAILED" for row in rows)
+        if step == 3:
+            assert any(row["value"] == "DONE" for row in rows)
+            assert call("stop", "phone.finish", {"frame": payload["frame"]})["payload"]["session_ended"]
+            print(f"Verified DONE from JPEG. {len(frames)} distinct frames, three real inputs and phone.finish.", flush=True)
+            return
+        numbers = [row for row in rows if re.fullmatch("[0-9]{3}", row["value"])]
+        assert len(numbers) == 4, f"Expected four visible numbers. Read {len(numbers)}."
+        best = min(numbers, key=lambda row: int(row["value"]))
+        point = (best["x"] > .5, best["y"] > .5)
+        assert point != previous
+        previous = point
+        print(f"Frame {len(frames)} · independent OCR selected minimum {best['value']}", flush=True)
+        if mode == "--stale" and len(frames) == 1:
+            # Simulator-only interference between observation and the decision.
+            subprocess.run(["axe", "tap", "--udid", DEVICE, "--id", "lab-shuffle", "--wait-timeout", "6"],
+                           check=True, timeout=18, capture_output=True)
+        else:
+            step += 1
+        reply = tap(call, payload, best, f"step-{len(frames)}")
+
+
+def tabs(call, reader, delays=(10.5, 6.5), *, late=False, roaming=False):
+    frames = set()
+    requested = time.monotonic()
+    reply = call("start", "phone.open", {"app": "board"}) if roaming else call("observe", "phone.screen", {})
+    # Simulate a slow decision between tabs without using Apple Clock,
+    # timers, system settings or hard-coded coordinates.
+    for title, label, latency in [("ALARM", "ストップウォッチ", delays[0]), ("STOPWATCH", "タイマー", delays[1]),
+                                  ("TIMER", None, None)]:
+        received = time.monotonic()
+        payload, rows = pixels(reply, reader, frames)
+        assert any(row["value"] == title for row in rows), f"Expected {title} in the new JPEG"
+        assert "remaining_inputs" not in payload
+        assert payload.get("input_performed") is (True if len(frames) > 1 else None)
+        # The decision above depends on pixels alone. OCR is an optional
+        # second signal. Validate its bounds without logging recognized text.
+        hints = payload["texts"]
+        assert len(hints) <= 32
+        assert all(22 <= word["x"] <= 978 and 80 <= word["y"] <= 963 for word in hints)
+        print(f"Frame {len(frames)} · confirmed {title} from pixels, {len(hints)} hints", flush=True)
+        if not label:
+            assert call("stop", "phone.finish", {"frame": payload["frame"], "outcome": "complete"})["payload"]["session_ended"]
+            return
+        options = [row for row in rows if row["value"] == label]
+        assert len(options) == 1, "Tab not unique in synthetic image"
+        # Synthetic decision time includes image inspection.
+        # --budget tests a real pre-commit refusal on the short fallback.
+        # All other tab tests must reach TIMER.
+        near_expiry = late and len(frames) == 2
+        decision = requested + 23.6 if near_expiry else received + latency
+        time.sleep(max(0, decision - time.monotonic()))
+        reply = tap(call, payload, options[0], f"tab-{len(frames)}")
+        if near_expiry:
+            assert not reply["ok"] and "data_base64" not in str(reply)
+            return
+
+
+def browse(call, reader, mode):
+    # An independent Vision process reads every JPEG, including after going
+    # back. No previously seen coordinates, app hierarchy or device labels.
+    first, goal, forward, back = (("FOREST", "OCEAN", "left", "right") if mode == "--pages"
+                                  else ("RIVER", "SUMMIT", "up", "down"))
+    frames = set()
+    reply = call("see", "phone.screen", {})
+    for index, (title, motion) in enumerate([(first, forward), (goal, back), (first, forward), (goal, None)]):
+        payload, rows = pixels(reply, reader, frames)
+        assert "remaining_inputs" not in payload
+        assert payload.get("screen_changed") is (True if index else None)
+        assert not any(row["value"] == (goal if title == first else first) for row in rows)
+        matches = [row for row in rows if row["value"] == title]
+        assert len(matches) == 1, f"Expected {title} in synthetic frame: {rows}"
+        print(f"Frame {index+1} · visible {title}, choosing {motion or 'tap'}", flush=True)
+        if motion:
+            params = {"frame": payload["frame"], "direction": motion}
+            if index == 0:
+                # Bad requests may not move the viewport or consume the image.
+                assert not call("edge", "phone.swipe", dict(params, center_x=5, center_y=500))["ok"]
+                assert not call("unknown", "phone.swipe", dict(params, duration=2))["ok"]
+            if index != 1:
+                params.update(center_x=515, center_y=520, distance=460)
+            reply = call(f"move-{index}", "phone.swipe", params)
+        else:
+            reply = tap(call, payload, matches[0], "open")
+    payload, rows = pixels(reply, reader, frames)
+    assert "remaining_inputs" not in payload and payload.get("screen_changed")
+    assert {"OPENED", goal}.issubset({row["value"] for row in rows}), "Wrong card"
+    assert call("end", "phone.finish", {"frame": payload["frame"], "outcome": "complete"})["ok"]
+    print(f"Verified {goal} and OPENED from pixels.", flush=True)
+
+
+def decide(call, reader, mode):
+    if mode in ("--decline", "--confirm"):
+        sim("launch", HOST + ".chat")
+        time.sleep(1.6)
+        assert not call("early", "phone.finish", {"outcome": "complete"})["ok"]
+        outcome = "declined" if mode == "--decline" else "needs_confirmation"
+        assert call("end", "phone.finish", {"outcome": outcome})["payload"]["session_ended"]
+        return
+    frames = set()
+    payload, rows = pixels(call("first", "phone.screen", {}), reader, frames)
+    assert not call("no-frame", "phone.finish", {"outcome": "declined"})["ok"]
+    if mode == "--row":
+        params = {"frame": payload["frame"], "direction": "left"}
+        payload, rows = pixels(call("row", "phone.swipe", params), reader, frames)
+        assert payload["screen_changed"] and any(row["value"] == "INFO" for row in rows), rows
+        print("Verified the synthetic INFO row action was revealed without tapping it.", flush=True)
+    else:
+        for label in ("STAY", "OPEN"):
+            options = [row for row in rows if row["value"] == label]
+            assert len(options) == 1
+            previous = payload["frame"]
+            payload, rows = pixels(tap(call, payload, options[0], label.lower()), reader, frames)
+            assert payload["input_performed"] and payload["screen_changed"] == (label == "OPEN")
+            assert not call("stale-" + label, "phone.tap", {"frame": previous, "x": 500, "y": 500})["ok"]
+        assert any(row["value"] == "OPENED" for row in rows)
+        print("Verified a new decision on a fresh frame after no visual change.", flush=True)
+    assert call("end", "phone.finish", {"frame": payload["frame"], "outcome": "complete"})["ok"]
+
+
+def stop_after_first_frame(call, mode):
+    if mode == "--wrong-source":
+        # Even the selected app itself isn't an authorized source.
+        sim("launch", HOST + ".board")
+        time.sleep(1.3)
+    response = call("observe", "phone.screen", {})
+    if mode in RESTRICTED:
+        assert not response["ok"] and "data_base64" not in str(response)
+        return
+    assert response["ok"]
+    if mode == "--stop":
+        sim("launch", HOST)
+    elif mode == "--no-tab":
+        # A caption coordinate alone must never authorize a bottom-edge tap.
+        assert not call("caption", "phone.tap",
+                        {"frame": response["payload"]["frame"], "x": 600, "y": 955})["ok"]
+    else:
+        sim("terminate", HOST + ".board")
+
+
+def read_session(container, started):
+    prefs = container / "Library" / "Preferences" / (HOST + ".plist")
+    if not prefs.exists():
+        return [], False
+    values = plistlib.loads(prefs.read_bytes())
+    entries = json.loads(values.get("muse-link.diagnostics.v1", b"[]"))
+    return [item for item in reversed(entries) if item["at"] >= started], values.get("muse-link.pending-pilot.v1", False)
+
+
+def report_failure(container, started, mode):
+    # The peer may throw before verify_journal runs. Keep only fixed codes
+    # and elapsed times, without dumping parameters, frames or identifiers.
+    deadline = time.monotonic() + 8
+    while True:
+        entries, pending = read_session(container, started)
+        if (entries and not pending) or time.monotonic() >= deadline:
+            codes = [f'{e["code"]} {e["ms"]}ms' for e in entries
+                     if re.fullmatch(r"[UM][0-9]{2}", e.get("code", "")) and isinstance(e.get("ms"), int)]
+            print(f"Failed {mode}:", " ".join(codes) or "no journal yet", file=sys.stderr, flush=True)
+            return
+        time.sleep(.2)
+
+
+def verify_journal(container, started, mode):
+    # A foreground stop can take longer than 10s to reach the on-disk
+    # preferences even though the session ended immediately. This only
+    # extends the offline reader's wait, never the actor's input deadline.
+    deadline = time.monotonic() + 36
+    stopped = mode in STOPPED
+    preflight = mode in ("--decline", "--confirm")
+    visible = int(mode not in RESTRICTED and not preflight)
+    if stopped or preflight or mode == "--danger":
+        expected = 0
+    elif mode in ("--row", "--budget", "--partial"):
+        expected = 1
+    elif mode in TABS or mode in ("--unchanged", "--elements"):
+        expected = 2
+    else:
+        expected = 4 if mode in BROWSE else 3
+    recent = []
+    while time.monotonic() < deadline:
+        entries, pending = read_session(container, started)
+        if entries:
+            # After a killed process, Journal records a single U31 for the
+            # previous run before the new consent. It has no session clock.
+            if entries and entries[0]["code"] == "U31":
+                assert set(entries[0]) == {"at", "code"}
+                entries = entries[1:]
+            recent = [item["code"] for item in entries]
+            if "U03" in recent and not pending:
+                print("Session:", " ".join(recent), flush=True)
+                if mode in ROAMING:
+                    assert recent.count("U57") == recent.count("U58") == recent.count("U19") == 1
+                    assert not {"U08", "U29", "U30", "U42"}.intersection(recent)
+                    expected, images, result = {
+                        **{name: (3, 5, "U13") for name in TRANSFER},
+                        "--live-stop": (0, 1, "U14"),
+                        "--missing": (0, 0, "U61"), "--move": (2, 5, "U13"), "--home": (0, 1, "U44"),
+                        "--roam": (2, 4, "U13"), "--many": (7, 11, "U13"), "--no-field": (0, 1, "U62"),
+                        "--recover-tabs": (2, 3, "U13"), "--idle-image": (0, 1, "M42"),
+                        "--chat-exit": (0, 0, "U44"), "--roam-secure": (0, 0, "U23"),
+                    }[mode]
+                    if mode == "--live-stop":
+                        assert "U40" in recent and "U39" not in recent
+                        assert not {"U15", "U09", "U10", "U13", "U44"}.intersection(recent)
+                    if mode == "--idle-image":
+                        assert "U40" in recent and "U39" not in recent
+                        assert not {"U15", "U09", "U11", "U13"}.intersection(recent)
+                        assert recent[-3:] == ["U12", "U65", "M42"]
+                    if mode == "--recover-tabs":
+                        assert recent.count("U68") == recent.count("M65") == 1
+                        # Registration and foreground confirmation can finish
+                        # in either order. Opening the target needs both.
+                        for ready in ("U58", "U05", "U19"):
+                            assert recent.count(ready) == 1
+                            assert recent.index("U68") < recent.index(ready) < recent.index("U59")
+                        assert recent.index("U59") < recent.index("U07")
+                    assert recent.count("U10") == recent.count("U48") == expected
+                    assert recent.count("U07") == recent.count("U12") == images
+                    assert recent.count("U17") == int(mode == "--roam-scroll")
+                    assert recent.count("U54") == int(mode == "--roam-pages")
+                    opens = {"--move": 3, "--roam": 2, "--chat-exit": 0}.get(mode, 2 if mode in TRANSFER else 1)
+                    assert recent.count("U59") == opens
+                    assert recent.count("U63") == recent.count("U59") - int(mode == "--missing")
+                    assert recent.count("U60") == int(mode in ("--roam", "--move", "--no-field", *TRANSFER))
+                    if mode in ("--roam", "--move"):
+                        assert recent.count("U74") == 1 and not {"U75", "U76"}.intersection(recent)
+                    assert recent[-1] == result
+                    if result == "U13":
+                        assert recent[-2] == "U49" and recent.count("U11") == expected
+                    assert all(set(e) == {"at", "ms", "code"} for e in entries)
+                    print(f"Verified {mode}: {expected} inputs, {images} images, no retained grant.", flush=True)
+                    return
+                assert recent.count("U36") == visible and "U08" not in recent
+                events = [code for code in recent if code in ("U09", "U10", "U48", "U11", "U28")]
+                sequence = ["U09", "U10", "U48", "U11"] * expected
+                if mode == "--unchanged":
+                    sequence[3] = "U28"
+                assert events == sequence
+                captures = expected + visible + int(mode == "--stale")
+                assert recent.count("U07") == captures
+                assert recent.count("U12") == {"--path": 2, "--partial": 3}.get(mode, captures)
+                assert recent.count("U37") + recent.count("U38") == int(mode == "--stale")
+                if mode in CONTROLS:
+                    assert not {"U29", "U30", "U42"}.intersection(recent)
+                    if mode == "--partial":
+                        assert recent.count("U72") == recent.count("U73") == 2
+                        assert recent[-2:] == ["U50", "U13"]
+                    else:
+                        assert recent.count("U72") == int(mode == "--path") and "U73" not in recent
+                    assert all(set(e) == {"at", "ms", "code"} for e in entries)
+                if preflight:
+                    assert not {"U06", "U18", "U52"}.intersection(recent)
+                    assert recent[-2:] == ["U55" if mode == "--decline" else "U56", "U13"]
+                elif mode == "--budget":
+                    assert "U40" in recent and "U39" not in recent, "requires the short background grant"
+                    assert recent.count("U15") == 2 and recent[-2:] == ["U15", "U51"]
+                    assert not {"U29", "M42", "U13"}.intersection(recent)
+                elif mode in (*TABS, *BROWSE, *DECISIONS, "--elements", "--path"):
+                    assert recent[-2:] == ["U49", "U13"]
+                assert recent.count("U17") == (3 if mode == "--scroll" else 0)
+                assert recent.count("U54") == (3 if mode == "--pages" else int(mode == "--row"))
+                if mode in ("--from-muse", "--wrong-source"):
+                    assert recent.count("U19") == recent.count("U52") == 1
+                    assert "U18" not in recent and "U42" not in recent
+                else:
+                    assert "U52" not in recent
+                if mode == "--handoff":
+                    assert recent.count("U19") == recent.count("U42") == 2
+                if mode == "--danger":
+                    assert recent[-1] == "U69" and "U13" not in recent
+                elif mode == "--wrong-source":
+                    assert recent[-1] == "U53"
+                elif mode == "--no-tab" or mode in RESTRICTED:
+                    assert recent[-1] == "U23"
+                elif stopped:
+                    assert recent[-1] in (["U44"] if mode == "--leave" else ["U14", "U44"])
+                elif mode != "--budget":
+                    assert recent[-1] == "U13"
+                print(f"Verified {mode}: {expected} inputs, {recent.count('U12')} shared images, no retained grant.", flush=True)
+                return
+        time.sleep(.2)
+    raise TimeoutError(f"No end in the test host journal. {recent}")
+
+
+def main():
+    if not __debug__:
+        raise SystemExit("Do not disable assertions")
+    if sys.argv[1] == "--check":
+        return
+    options = sys.argv[3:]
+    warm = "--warm-fixtures" in options
+    modes = [option for option in options if option != "--warm-fixtures"] or ["--normal"]
+    if "--live-stop" in modes and options != ["--live-stop"]:
+        raise SystemExit("Run --live-stop by itself.")
+    if unknown := set(modes) - MODES:
+        raise SystemExit("Unknown Simulator case " + ", ".join(sorted(unknown)))
+    if warm and not WARMABLE.intersection(modes):
+        raise SystemExit("--warm-fixtures needs one of " + ", ".join(sorted(WARMABLE)))
+    if {"--stale", "--home"}.intersection(modes) and not shutil.which("axe"):
+        sys.exit("Install the axe Simulator CLI for --stale or --home.")
+    for index, mode in enumerate(modes):
+        exercise(mode, install=index == 0, warm=warm and mode in WARMABLE)
+        if mode == "--danger":
+            # Owner review ends the session. Test the other addressing mode
+            # under a fresh grant, with a new Board and an empty indicator.
+            exercise(mode, install=False, warm=warm, danger_by_id=True)
+
+
+def warm_fixtures(mode):
+    # Launch only these isolated fixtures, after writing their test cases.
+    # Give each app time to settle before the host's background clock starts.
+    # All subsequent app switches, observations and inputs still go through XCTest.
+    names = ("board",) if mode in CONTROLS else ("writer", "board", "chat")
+    print("Prelaunching offline fixtures:", ", ".join(names), flush=True)
+    for name in names:
+        sim("launch", HOST + "." + name)
+        time.sleep(4)
+
+
+def exercise(mode, *, install=True, warm=False, danger_by_id=False):
+    assert mode in MODES
+    products = Path(sys.argv[1])
+    for name in (DRIVER, HOST, HOST + ".board", HOST + ".chat", HOST + ".writer"):
+        sim("terminate", name, optional=True)
+    if install:
+        for name in ("PilotLab", "Board", "Chat", "Writer", "LabDriver-Runner"):
+            sim("install", str(products / f"{name}.app"))
+    flag = Path(sim("get_app_container", HOST + ".board", "data")) / "tmp" / "pilot-test-case"
+    indicator = flag.with_name("pilot-danger")
+    indicator.unlink(missing_ok=True)
+    board = TRANSFER[mode][0] if mode in TRANSFER else mode
+    if mode in ("--idle-image", "--recover-tabs"):
+        board = "--from-muse"
+    flag.write_text("--secure" if mode == "--roam-secure" else board)
+    modes = [Path(sim("get_app_container", HOST + "." + name, "data")) / "tmp" / "pilot-test-case"
+             for name in ("chat", "writer")]
+    for item in modes:
+        item.write_text(mode)
+    if mode in ("--tabs", "--budget", "--secure", "--alert"):
+        # The owner checks the initial tab or blocked state before starting.
+        sim("launch", HOST + ".board")
+        time.sleep(1)
+    container = Path(sim("get_app_container", HOST, "data"))
+    assert container.is_absolute() and container.is_dir()
+    wake = container / "tmp" / "wake-unavailable"
+    wake.unlink(missing_ok=True)
+    if mode == "--recover-tabs":
+        wake.touch()
+    automatic = container / "tmp" / "multi-app"
+    automatic.unlink(missing_ok=True)
+    if mode in ROAMING:
+        automatic.touch()
+    folder = container / "tmp" / "pilot-lab"
+    if folder.exists():
+        shutil.rmtree(folder)
+    root = Path(subprocess.check_output(["xcode-select", "-p"], text=True).strip())
+    dev = root / "Platforms/iPhoneSimulator.platform/Developer"
+    env = dict(os.environ, SIMCTL_CHILD_DYLD_FRAMEWORK_PATH=str(dev / "Library/Frameworks"),
+               SIMCTL_CHILD_DYLD_LIBRARY_PATH=str(dev / "usr/lib"))
+    started = None
+    try:
+        if warm:
+            warm_fixtures(mode)
+        started = int(time.time() * 1000)
+        print("Starting Simulator-only image loop with the local SDK peer", flush=True)
+        sim("launch", DRIVER, env=env)
+        if mode in STOPPED:
+            run(Mailbox(folder), pilot=True, observe=lambda call: stop_after_first_frame(call, mode))
+        else:
+            with subprocess.Popen([sys.argv[2]], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as reader:
+                try:
+                    def observe(call):
+                        if mode in ROAMING:
+                            def wait_for_chat():
+                                end = time.monotonic() + 14
+                                while time.monotonic() < end:
+                                    events, _ = read_session(container, started)
+                                    if any(entry["code"] == "U58" for entry in events):
+                                        return
+                                    time.sleep(.15)
+                                raise TimeoutError("Chat did not become ready")
+                            return multi_app(call, reader, mode, wait_for_chat)
+                        if mode in DECISIONS:
+                            return decide(call, reader, mode)
+                        if mode in CONTROLS:
+                            return controls(call, reader, mode, danger_by_id)
+                        if mode in BROWSE:
+                            return browse(call, reader, mode)
+                        if mode == "--from-muse":
+                            sim("launch", HOST + ".chat")
+                            time.sleep(2.2)
+                            return tabs(call, reader, (2.2, 2.2))
+                        if mode in TABS:
+                            return tabs(call, reader, late=mode == "--budget")
+                        return choose_from_pixels(call, reader, mode)
+                    run(Mailbox(folder), pilot=True, observe=observe, roaming=mode in ROAMING)
+                finally:
+                    if reader.poll() is None:
+                        reader.terminate()
+        verify_journal(container, started, mode)
+        if mode == "--danger":
+            assert indicator.read_text() == "ready", "Synthetic Delete was activated"
+            method = "element ID" if danger_by_id else "coordinates"
+            print(f"Verified owner review by {method}. Delete was untouched.", flush=True)
+    except Exception:
+        if started is not None:
+            report_failure(container, started, mode)
+        raise
+    finally:
+        for item in [flag, indicator, automatic, wake, *modes]:
+            item.unlink(missing_ok=True)
+        if folder.exists():
+            shutil.rmtree(folder)
+
+
+if __name__ == "__main__":
+    main()
