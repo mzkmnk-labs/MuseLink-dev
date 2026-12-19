@@ -126,18 +126,22 @@ enum PairingVault {
     // real Runner, then probe the command callback while the reply is in flight.
     private func finishTest(_ mode: String, report: (Mark) -> Void) async throws {
         report(.live)
-        guard case .chooseApp = await pilot(.screen),
-              case .image(let first) = await pilot(.open(nil, PilotTarget.board.rawValue)),
-              first.delta?.reset == true, first.changed == nil else { throw TapFault.invalid }
-        report(.pilotSent)
-        guard case .finished = await pilot(.finish(first.frame, .complete)),
-              case .refused = await pilot(.screen), !closed else { throw TapFault.invalid }
+        guard case .chooseApp = await pilot(.screen) else { throw TapFault.invalid }
+        if mode == "--finish-declined" {
+            guard case .finished = await pilot(.finish(nil, .declined)) else { throw TapFault.invalid }
+        } else {
+            guard case .image(let first) = await pilot(.open(nil, PilotTarget.board.rawValue)),
+                  first.delta?.reset == true, first.changed == nil else { throw TapFault.invalid }
+            report(.pilotSent)
+            guard case .finished = await pilot(.finish(first.frame, .complete)) else { throw TapFault.invalid }
+        }
+        guard case .refused = await pilot(.screen), !closed else { throw TapFault.invalid }
         switch mode {
         case "--finish-stalled":
             // Cancellation alone cannot unblock this write. close() must.
             await withCheckedContinuation { stalled = $0 }
             try line("closed")
-        case "--finish-dropped": throw LinkFailure.stopped(.disconnected)
+        case "--finish-dropped", "--finish-declined": throw LinkFailure.stopped(.disconnected)
         case "--finish-next": try await Task.sleep(for: .milliseconds(300))
         default: throw TapFault.invalid
         }

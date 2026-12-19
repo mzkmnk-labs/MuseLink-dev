@@ -60,7 +60,7 @@ bash scripts/test-pilot.sh --simulator
 
 ### PilotLab
 
-Run `bash scripts/test-pilot-loop.sh --finish-lifecycle` on the dedicated Simulator to test shutdown without an SDK checkout. The local peer blocks the final write until the host closes it, drops the next session's reply, then finishes normally. Each owner launch must start without a frame and reject further reads once it accepts the finish.
+Run `bash scripts/test-pilot-loop.sh --finish-lifecycle` on the dedicated Simulator to test shutdown without an SDK checkout. The local peer blocks a write until the host closes it, drops replies after a screen and before the first screen, then finishes normally. Each launch must start without a frame, reject further reads after accepting the finish and leave no pending work or interrupted wait notice.
 
 Keep the virtual environment and `SDK` from the protocol checks active. PilotLab builds a Simulator-only host, Runner, board, writer and chat. It substitutes a local SDK peer for the Muse service and limits app selection to these fixtures. A separate Vision process reads returned JPEGs. The tests never require your pairing file or private apps.
 

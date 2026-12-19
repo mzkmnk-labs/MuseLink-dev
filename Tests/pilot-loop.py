@@ -28,7 +28,8 @@ TRANSFER = {"--roam-scroll": ("--scroll", "RIVER", "SUMMIT", "up"),
 DELAYED = ("--late-field", "--anonymous-field", "--renamed-field", "--custom-panel")
 FIELDS = ("--refresh-field", "--pending-field", "--dense-field", "--opening-field", "--stale-field", *DELAYED)
 UNVERIFIED = ("--button-field", "--replaced-field", "--reused-field", "--no-keyboard")
-FINISH = {"--finish-stalled": ["M44", "U33"], "--finish-dropped": ["M44", "M33"], "--finish-next": ["U13"]}
+FINISH = {"--finish-stalled": ["U49", "M44", "U33"], "--finish-dropped": ["U49", "M44", "M33"],
+          "--finish-declined": ["U55", "M44", "M33"], "--finish-next": ["U49", "U13"]}
 ROAMING = (*TRANSFER, "--page-cycle", "--recover-tabs", "--path-tabs", "--idle-image", "--roam", "--move",
            *FIELDS, *UNVERIFIED, "--duplicate-field", "--many",
            "--no-field", "--chat-exit", "--live-stop", "--home", "--roam-secure", "--unstable-screen", "--missing")
@@ -608,11 +609,13 @@ def stop_after_first_frame(call, mode):
         sim("terminate", HOST + ".board")
 
 
-def read_session(container, started):
+def preferences(container):
     prefs = container / "Library" / "Preferences" / (HOST + ".plist")
-    if not prefs.exists():
-        return [], False
-    values = plistlib.loads(prefs.read_bytes())
+    return plistlib.loads(prefs.read_bytes()) if prefs.exists() else {}
+
+
+def read_session(container, started):
+    values = preferences(container)
     entries = json.loads(values.get("muse-link.diagnostics.v1", b"[]"))
     return [item for item in reversed(entries) if item["at"] >= started], values.get("muse-link.pending-pilot.v1", False)
 
@@ -657,8 +660,8 @@ def verify_journal(container, started, mode):
             # After a killed process, Journal records a single U31 for the
             # previous run before the new consent. It has no session clock.
             if entries[0]["code"] == "U31":
-                # A run before the suite may have been killed. The next
-                # two launches must follow complete local teardown.
+                # A run before the suite may have been killed. Subsequent
+                # launches must follow complete local teardown.
                 assert mode not in FINISH or mode == "--finish-stalled"
                 assert set(entries[0]) == {"at", "code"}
                 entries = entries[1:]
@@ -670,10 +673,16 @@ def verify_journal(container, started, mode):
                         time.sleep(.2)
                         continue
                     assert not {"U31", "U06", "U10", "U29", "U84", "U85"}.intersection(recent)
-                    for code in ("U03", "U05", "U58", "U59", "U63", "U07", "U12", "M43", "U49"):
+                    assert not preferences(container).get("muse-link.interruption-notice.v1", False)
+                    for code in ("U03", "U05", "M43"):
                         assert recent.count(code) == 1
-                    assert recent[recent.index("M43"):] == ["M43", "U49", *FINISH[mode]]
-                    assert entries[-1]["ms"] - entries[recent.index("U49")]["ms"] < 4000
+                    for code in ("U59", "U63", "U07", "U12"):
+                        assert recent.count(code) == int(mode != "--finish-declined")
+                    finish = recent.index("M43")
+                    # Independent background progress can arrive during a send.
+                    terminal = [c for c in recent[finish:] if c not in {"U39", "U40", "U47", "U67"}]
+                    assert terminal == ["M43", *FINISH[mode]]
+                    assert entries[-1]["ms"] - entries[finish]["ms"] < 4000
                     print("Verified", mode, *FINISH[mode], flush=True)
                     return
                 print("Session:", " ".join(recent), flush=True)

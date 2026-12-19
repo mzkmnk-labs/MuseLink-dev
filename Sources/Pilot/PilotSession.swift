@@ -814,7 +814,8 @@ import UIKit
 
     func stop(_ reason: Mark = .pilotStopped) {
         guard phase != .ended else { return }
-        let interruptedWait = phase == .waiting && reason.interruptsWait
+        // A pre-screen finish already ended the wait, even if its reply was lost.
+        let interruptedWait = phase == .waiting && pendingEnd != .pilotEnd && reason.interruptsWait
         phase = .ended
         // XCTest can end the process on a failed activate() before the
         // Runner can report the reason. Record both the transport loss and
