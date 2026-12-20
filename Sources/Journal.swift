@@ -15,6 +15,9 @@ enum Mark: String, Codable, CaseIterable {
     case pilotNoSample = "M45", pilotOneSample = "M46", pilotGeometryChanged = "M47"
     case pilotLargeChange = "M48", pilotNeedsSample = "M49", pilotFinalReview = "M50"
     case refused = "M51"
+    case pilotKeyboardQuery = "M52", pilotKeyboardGeometry = "M53", pilotPanelInspection = "M54"
+    case pilotInputPanel = "M55", pilotUncoveredKey = "M56", pilotKeyboardVisibility = "M57"
+    case pilotKeyboardMoved = "M58", pilotKeyboardOverlap = "M59"
     // A gateway status is evidence of an unreachable VM, not proof of sleep.
     case gateway502 = "M60", gateway503 = "M61", gateway504 = "M62"
     case waking = "M63", wakeAccepted = "M64", wakeUnavailable = "M65"

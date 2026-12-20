@@ -92,6 +92,10 @@ For a launch that never reaches Settings, the Runner emits fixed codes to the sy
 | `M47` | The last two samples differed in screen size or masking geometry |
 | `M48`, `M49` | The last comparison showed a large change, or a small change still needed another comparison |
 | `M50` | Samples passed the stability check, but encoding and final safety checks did not finish in time |
+| `M52`, `M53` | Keyboard elements could not be confirmed, or their bounds were invalid |
+| `M54`, `M55`, `M56` | Could not inspect extra windows, found a possible input panel, or found a visible keyboard or key without a matching mask |
+| `M57`, `M58` | Keyboard presence or the mask edge changed between checks |
+| `M59` | A keyboard or key overlapped the unmasked area during screen review |
 | `M60`–`M62`, `M63`–`M70` | Gateway routing failure and possible wake or recovery. A routing failure alone does not identify the cause |
 | `U57`, `U58`, `U59`, `U20`, `U63` | Automatic session, Muse is visible, target requested, Runner is about to activate it, target entered |
 | `U07`, `U12` | Screen checked locally, image transmitted to the peer |
@@ -113,5 +117,7 @@ For a launch that never reaches Settings, the Runner emits fixed codes to the sy
 | `U92` | A smaller masked image fit the existing size limit |
 | `U93`, `U94`, `U95`, `U96` | No verified editor for this tap, ambiguous hit or conflicting focus, field identity or position changed, delayed check expired |
 | `U97`, `U98` | Pending response sent, additional command blocked while waiting |
+
+After a verified field tap, the keyboard may appear or move during capture. If both measurements are valid but disagree, the Runner discards the image and restarts stability checks within the same three-second deadline. Two fresh matching samples are still required. No input is repeated. A failed mask check can record one of `M52`–`M59` before `U89`. After `U48`, a stop at `U89` → `U23` → `U29` means the input call returned but the resulting screen could not be verified. Only `U60` indicates a request to enter text.
 
 The local reason codes stay on the phone. `U97` confirms a send from the host. Only a subsequent `U85` shows that the peer requested the result. `U99` without `U48` leaves the outcome unknown. Do not repeat the input. For the full set, see [Journal.swift](../Sources/Journal.swift). Treat timestamps as private. Report only the event codes needed to reproduce a problem.

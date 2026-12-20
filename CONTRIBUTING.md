@@ -66,10 +66,11 @@ Keep the virtual environment and `SDK` from the protocol checks active. PilotLab
 
 ```sh
 bash scripts/test-pilot-loop.sh "$SDK" --link-exit --chat-exit
+bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --tap-panel --custom-panel
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --elements --path --path-tabs --partial --danger
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --refresh-field --late-field --pending-field
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --opening-field --unstable-screen
-bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --dense-field --anonymous-field --renamed-field --stale-field --button-field --duplicate-field --replaced-field --reused-field --no-keyboard --custom-panel
+bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --dense-field --anonymous-field --renamed-field --stale-field --button-field --duplicate-field --replaced-field --reused-field --no-keyboard
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --roam --move --roam-scroll --roam-pages --many
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --page-cycle --pages --row
 bash scripts/test-pilot-loop.sh "$SDK" --alert --secure --keyboard --no-field --wrong-source --stop
@@ -85,6 +86,8 @@ In a single-app session, `--keyboard` must withhold the first image and all hint
 `--duplicate-field` requires a coordinate tap on a field with a duplicate identifier to stop before commitment. `--button-field`, `--replaced-field`, `--reused-field` and `--no-keyboard` require the Runner to reject text without a second input, even if a replacement control reuses the original role and identifier. `--custom-panel` presents a docked input view without a keyboard role. Its refresh must stop with `U89` and no image payload.
 
 `--link-exit` leaves the host after the peer receives registration but before it replies. Expect `M30` then `U25`, with no ready signal, frame or input. `--chat-exit` exercises the later loss of the chat app.
+
+`--tap-panel` opens an unverified input panel with one element tap. Expect `U48`, `M55`, `U89`, `U23`, `U29` and only the initial image. The peer must get an unknown outcome with no image or local failure details. The delayed `--custom-panel` must also withhold the image on refresh.
 
 `--opening-field` covers a dense screen during activation. The first shared image must show the uncovered field and the input must match. In `--unstable-screen` the cover keeps moving. Expect `U91` followed by `U23`, with no shared image or input.
 

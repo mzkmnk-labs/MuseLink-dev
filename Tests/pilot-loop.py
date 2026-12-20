@@ -26,7 +26,7 @@ STOPPED = ("--stop", "--leave", "--no-tab", *RESTRICTED)
 TRANSFER = {"--roam-scroll": ("--scroll", "RIVER", "SUMMIT", "up"),
             "--roam-pages": ("--pages", "FOREST", "OCEAN", "left")}
 DELAYED = ("--late-field", "--anonymous-field", "--renamed-field", "--custom-panel")
-FIELDS = ("--refresh-field", "--pending-field", "--dense-field", "--opening-field", "--stale-field", *DELAYED)
+FIELDS = ("--refresh-field", "--pending-field", "--dense-field", "--opening-field", "--stale-field", "--tap-panel", *DELAYED)
 UNVERIFIED = ("--button-field", "--replaced-field", "--reused-field", "--no-keyboard")
 FINISH = {"--finish-stalled": ["U49", "M44", "U33"], "--finish-dropped": ["U49", "M44", "M33"],
           "--finish-declined": ["U55", "M44", "M33"], "--finish-next": ["U49", "U13"]}
@@ -335,6 +335,12 @@ def multi_app(call, reader, mode, wait_for_chat=None):
         assert image["can_type"] is False
         field, = [item for item in image["elements"] if item["role"] == "field"]
         args = {"frame": image["frame"], "element": field["id"]}
+        if mode == "--tap-panel":
+            rejected = call("focus", "phone.tap", args)
+            assert not rejected["ok"] and set(rejected) == {"method", "id", "ok", "error"}
+            assert rejected["error"] == ("Session ended. An input may have run. "
+                                         "Ask the owner to check the screen. Do not retry.")
+            return
         if mode in DELAYED:
             args = {"frame": image["frame"], "x": field["x"] - 45, "y": field["y"]}
         image, _ = action_result("focus", "phone.tap", args)
@@ -709,13 +715,17 @@ def verify_journal(container, started, mode):
                     assert recent[-2:] == ["U89", "U23"]
                 if mode in ROAMING:
                     assert recent.count("U57") == recent.count("U58") == recent.count("U19") == 1
-                    assert not {"U08", "U29", "U30", "U42"}.intersection(recent)
+                    assert not {"U08", "U30", "U42"}.intersection(recent)
+                    assert recent.count("U29") == int(mode == "--tap-panel")
+                    if mode == "--tap-panel":
+                        assert recent[-5:] == ["U48", "M55", "U89", "U23", "U29"]
+                        assert recent.count("U82") == 1 and "U77" not in recent
                     expected, images, result = {
                         **{name: (3, 5, "U13") for name in TRANSFER},
                         "--live-stop": (0, 1, "U14"), "--page-cycle": (6, 7, "U13"),
                         **{name: (2, 4, "U13") for name in FIELDS},
                         "--stale-field": (2, 5, "U13"),
-                        "--custom-panel": (1, 2, "U23"),
+                        "--custom-panel": (1, 2, "U23"), "--tap-panel": (1, 1, "U29"),
                         **{name: (1, 2 if name == "--button-field" else 3, "U62") for name in UNVERIFIED},
                         "--duplicate-field": (0, 1, "U62"),
                         "--missing": (0, 0, "U61"), "--move": (2, 5, "U13"), "--home": (0, 1, "U44"),
@@ -728,7 +738,7 @@ def verify_journal(container, started, mode):
                     if mode in DELAYED:
                         assert recent.count("U83") == recent.count("U78") == 1
                         if mode == "--custom-panel":
-                            assert recent[-3:] == ["U06", "U89", "U23"]
+                            assert recent[-4:] == ["U06", "M55", "U89", "U23"]
                             assert "U77" not in recent and "U60" not in recent
                         else:
                             assert recent.count("U77") == 1
@@ -785,7 +795,7 @@ def verify_journal(container, started, mode):
                     assert recent.count("U63") == recent.count("U59") - int(mode == "--missing")
                     if mode != "--missing":
                         assert [c for c in recent if c in {"U59", "U20", "U63"}] == ["U59", "U20", "U63"] * opens
-                    typed = mode != "--custom-panel" and mode in ("--roam", "--move", *FIELDS, *TRANSFER)
+                    typed = mode not in ("--custom-panel", "--tap-panel") and mode in ("--roam", "--move", *FIELDS, *TRANSFER)
                     assert recent.count("U60") == int(typed or mode in ("--no-field", *UNVERIFIED)) + int(mode == "--stale-field")
                     if typed:
                         assert recent.count("U74") == 1 and not {"U75", "U76"}.intersection(recent)

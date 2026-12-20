@@ -529,6 +529,15 @@ import UIKit
             let encoded = try JSONEncoder().encode(packet)
             expectEqual(try JSONDecoder().decode(EarlierPacket.self, from: encoded), .blocked(.unstable))
         }
+        let oldMask = try JSONEncoder().encode(EarlierPacket.blocked(.keyboardMask))
+        expectEqual(try JSONDecoder().decode(PilotPacket.self, from: oldMask), .blocked(.keyboardMask))
+        for issue in PilotKeyboardIssue.allCases {
+            let packet = PilotPacket.blocked(.keyboardMask, keyboard: issue)
+            try peer.send(packet)
+            expectEqual(try await app.next(until: .now + .seconds(3)), packet)
+            let encoded = try JSONEncoder().encode(packet)
+            expectEqual(try JSONDecoder().decode(EarlierPacket.self, from: encoded), .blocked(.keyboardMask))
+        }
         do { _ = try await peer.next(until: .now + .milliseconds(75)); expect(false) }
         catch TapFault.timeout { expect(true) }
         expect(peer.closed)
@@ -544,7 +553,7 @@ import UIKit
         expectEqual(PilotKeyboard.layout([hardware], in: window), .visible(1))
         expectEqual(PilotKeyboard.layout([hardware, panel, other], in: window), .visible(0.5))
         expectEqual(PilotKeyboard.layout([other, panel, hardware], in: window), .visible(0.5))
-        expectEqual(PilotKeyboard.layout([panel], in: .zero), .invalid)
+        expectEqual(PilotKeyboard.layout([panel], in: .zero), .invalid(.geometry))
         expect(PilotKeyboard.docked(panel, in: window))
         expect(PilotKeyboard.docked(CGRect(x: 0, y: 778, width: 400, height: 42), in: window))
         for box in [CGRect.zero, .infinite, .null, window, hardware, panel.offsetBy(dx: 0, dy: -50),
@@ -552,7 +561,22 @@ import UIKit
             expect(!PilotKeyboard.docked(box, in: window))
         }
         for bad: CGRect in [.zero, .null, .infinite, window, CGRect(x: 0, y: CGFloat.nan, width: 30, height: 20)] {
-            expectEqual(PilotKeyboard.layout([panel, bad], in: window), .invalid)
+            expectEqual(PilotKeyboard.layout([panel, bad], in: window), .invalid(.geometry))
+        }
+        let visible = PilotKeyboard.visible(0.55)
+        expectEqual(PilotKeyboard.hidden.mismatch(with: visible), .visibilityChanged)
+        expectEqual(visible.mismatch(with: .hidden), .visibilityChanged)
+        expectEqual(visible.mismatch(with: .visible(0.54)), .positionChanged)
+        expect(visible.mismatch(with: visible) == nil && PilotKeyboard.hidden.mismatch(with: .hidden) == nil)
+        for issue in PilotKeyboardIssue.allCases {
+            var stability = PilotFrame.Stability()
+            expect(!stability.restart(after: issue, expectingKeyboard: false))
+            if issue == .visibilityChanged || issue == .positionChanged { continue }
+            let failed = PilotKeyboard.invalid(issue)
+            expectEqual(failed.mismatch(with: failed), issue)
+            expectEqual(failed.mismatch(with: visible), issue)
+            expectEqual(visible.mismatch(with: failed), issue)
+            expect(!stability.restart(after: issue, expectingKeyboard: true))
         }
     }
 
@@ -624,6 +648,21 @@ import UIKit
         expectEqual(stability.openingTimeout, .geometryChanged)
         expect(stability.accept(masked))
         expectEqual(stability.openingTimeout, .finalReview)
+        // A field tap can span several keyboard transitions. No sample or
+        // confirmation from before a transition can complete a pair.
+        expect(stability.restart(after: .visibilityChanged, expectingKeyboard: true))
+        expectEqual(stability.keyboardChange, .visibilityChanged)
+        expect(!stability.accept(masked))
+        for _ in 0..<4 {
+            let before = PilotKeyboard.visible(0.55)
+            guard let change = before.mismatch(with: .visible(0.54)) else { expect(false); return }
+            expect(stability.restart(after: change, expectingKeyboard: true))
+            expectEqual(stability.keyboardChange, .positionChanged)
+            expectEqual(stability.openingTimeout, .noSample)
+        }
+        expect(!stability.accept(masked))
+        expect(stability.keyboardChange == nil)
+        expect(stability.accept(masked))
         expect(!stability.accept(clear))
         expect(!stability.accept(tabs))
         expectEqual(stability.openingTimeout, .geometryChanged)

@@ -305,6 +305,11 @@ enum PilotOpeningTimeout: String, Codable, CaseIterable, Error {
     case noSample, oneSample, geometryChanged, largeChange, needsConfirmation, finalReview
 }
 
+/// Local evidence only. No frames, key labels or input method identifiers.
+enum PilotKeyboardIssue: String, Codable, CaseIterable, Error {
+    case query, geometry, inspection, panel, uncovered, visibilityChanged, positionChanged, overlap
+}
+
 enum PilotFieldIssue: String, Codable, Error {
     case missing, ambiguous, changed, expired
 }
@@ -317,7 +322,8 @@ enum PilotPacket: Codable, Equatable {
     case preview(String, Data, changed: Bool?, words: [PilotWord]?, canType: Bool? = nil, details: PilotDetails? = nil)
     case refreshed(String, Data, nearInput: Bool, words: [PilotWord]?, details: PilotDetails? = nil)
     case perform(String, PilotMotion, expected: PilotElement? = nil)
-    case blocked(PilotBlock, opening: PilotOpeningTimeout? = nil), fieldRejected(PilotFieldIssue), dispatching
+    case blocked(PilotBlock, opening: PilotOpeningTimeout? = nil, keyboard: PilotKeyboardIssue? = nil)
+    case fieldRejected(PilotFieldIssue), dispatching
     case ownerRequired
     case prepared, commit, inputReturned, cancel, unsafeScreen, changedScreen, leftApp, expired
 }

@@ -5,7 +5,7 @@ import UIKit
 /// A value, raw identifier or the tree itself must never leave the Runner.
 @MainActor struct ScreenReview {
     private(set) var samples: [PilotElementIndex.Sample] = []
-    private(set) var block: PilotBlock?
+    private(set) var block: (any Error)?
     private(set) var reliable = false
     private(set) var ownerRequired = false
     private(set) var containsField = false
@@ -19,9 +19,9 @@ import UIKit
     /// Some input views expose only ordinary containers in an auxiliary
     /// window. Check for these before OCR, even on the first observation.
     /// A docked sheet in the editor's own window is not evidence of a panel.
-    static func unmaskedPanel(in app: XCUIApplication) -> Bool {
-        guard app.windows.count > 1 else { return false }
-        guard let root = try? app.snapshot() else { return true }
+    static func panelIssue(in app: XCUIApplication) -> PilotKeyboardIssue? {
+        guard app.windows.count > 1 else { return nil }
+        guard let root = try? app.snapshot() else { return .inspection }
         let screen = root.frame
         var hasEditor = false, hasPanel = false
         var visited = 0
@@ -30,25 +30,25 @@ import UIKit
             var stack: [any XCUIElementSnapshot] = [window]
             while let item = stack.popLast() {
                 visited += 1
-                guard visited <= 1800 else { return true }
+                guard visited <= 1800 else { return .inspection }
                 switch item.elementType {
                 case .textField, .textView, .searchField, .secureTextField:
                     if item.frame.intersects(screen) { editor = true }
                 case .keyboard, .key:
-                    if item.frame.intersects(screen) && !item.frame.isEmpty { return true }
+                    if item.frame.intersects(screen) && !item.frame.isEmpty { return .uncovered }
                 default:
                     if item.elementType == .other || item.elementType == .window {
                         panel = panel || PilotKeyboard.docked(item.frame, in: screen)
                     }
                     stack.append(contentsOf: item.children)
                 }
-                if (hasEditor && panel) || (hasPanel && editor) { return true }
+                if (hasEditor && panel) || (hasPanel && editor) { return .panel }
                 if editor && panel { break }
             }
             hasEditor = hasEditor || editor
             hasPanel = hasPanel || panel
         }
-        return false
+        return nil
     }
 
     init(_ app: XCUIApplication, image: PilotFrame, from: PilotPoint? = nil, through: PilotPoint? = nil) {
@@ -84,13 +84,13 @@ import UIKit
         guard visited <= 900, depth < 42, .now < limit else { reliable = false; return }
         let type = node.elementType
         switch type {
-        case .alert: block = .appAlert; return
-        case .secureTextField: block = .secureField; return
+        case .alert: block = PilotBlock.appAlert; return
+        case .secureTextField: block = PilotBlock.secureField; return
         case .keyboard, .key:
             containsField = true
             // A keyboard that appeared after capture must not leak through
             // a mask based on an earlier query. Do not inspect its children.
-            if node.frame.intersects(visible) && !node.frame.isEmpty { block = .keyboardMask }
+            if node.frame.intersects(visible) && !node.frame.isEmpty { block = PilotKeyboardIssue.overlap }
             return
         case .textField, .searchField, .textView:
             containsField = true

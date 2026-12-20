@@ -4,11 +4,23 @@ import UIKit
 /// suggestion bar. An offscreen hardware-keyboard placeholder must never
 /// hide a second, onscreen keyboard from this check.
 enum PilotKeyboard: Equatable {
-    case hidden, visible(CGFloat), invalid
+    case hidden, visible(CGFloat), invalid(PilotKeyboardIssue)
 
     var top: CGFloat? {
         if case .visible(let top) = self { return top }
         return nil
+    }
+
+    var failure: PilotKeyboardIssue? {
+        if case .invalid(let issue) = self { return issue }
+        return nil
+    }
+
+    /// Two failed queries never agree, even if they failed the same way.
+    func mismatch(with other: Self) -> PilotKeyboardIssue? {
+        if let failure = failure ?? other.failure { return failure }
+        guard self != other else { return nil }
+        return top == nil || other.top == nil ? .visibilityChanged : .positionChanged
     }
 
     /// A custom input view can be a docked panel in a separate window
@@ -22,13 +34,14 @@ enum PilotKeyboard: Equatable {
 
     static func layout(_ frames: [CGRect], in window: CGRect) -> Self {
         guard !frames.isEmpty else { return .hidden }
-        guard !window.isEmpty, !window.isInfinite, window.height.isFinite else { return .invalid }
+        guard !window.isEmpty, !window.isInfinite, window.height.isFinite else { return .invalid(.geometry) }
         var edge: CGFloat = 1
         for frame in frames {
-            guard !frame.isEmpty, !frame.isInfinite, frame.minY.isFinite, frame.maxY.isFinite else { return .invalid }
+            guard !frame.isEmpty, !frame.isInfinite, frame.minY.isFinite, frame.maxY.isFinite
+            else { return .invalid(.geometry) }
             if frame.minY >= window.maxY { continue }
             let top = (frame.minY - window.minY - 8) / window.height
-            guard (0.1...1).contains(top) else { return .invalid }
+            guard (0.1...1).contains(top) else { return .invalid(.geometry) }
             edge = min(edge, top)
         }
         return .visible(edge)
@@ -79,8 +92,19 @@ struct PilotFrame {
         private var prior: Sample?
         private var confirming = false
         private(set) var openingTimeout: PilotOpeningTimeout = .noSample
+        private(set) var keyboardChange: PilotKeyboardIssue?
+
+        /// Only a transition between two valid masks after a field tap can
+        /// restart sampling. Neither side counts toward the new stable pair.
+        mutating func restart(after issue: PilotKeyboardIssue, expectingKeyboard: Bool) -> Bool {
+            guard expectingKeyboard, issue == .visibilityChanged || issue == .positionChanged else { return false }
+            self = Self()
+            keyboardChange = issue
+            return true
+        }
 
         mutating func accept(_ sample: Sample, around point: PilotPoint? = nil, through end: PilotPoint? = nil) -> Bool {
+            keyboardChange = nil
             defer { prior = sample }
             guard let prior, sample.size == prior.size, sample.keyboardTop == prior.keyboardTop,
                   sample.visibleBottom == prior.visibleBottom else {

@@ -116,20 +116,20 @@ final class MusePilot: XCTestCase {
     /// moved between queries invalidates the image or the pending gesture.
     private func keyboard() -> PilotKeyboard {
         let keyboards = target.keyboards.allElementsBoundByAccessibilityElement
-        guard keyboards.isEmpty || (roaming && keyboards.count <= 4) else { return .invalid }
+        guard keyboards.isEmpty || (roaming && keyboards.count <= 4) else { return .invalid(.query) }
         var frames: [CGRect] = []
         for keyboard in keyboards {
-            guard keyboard.exists else { return .invalid }
+            guard keyboard.exists else { return .invalid(.query) }
             frames.append(keyboard.frame)
         }
         let layout = frames.isEmpty ? PilotKeyboard.hidden : PilotKeyboard.layout(frames, in: target.frame)
-        if (layout == .hidden || layout == .visible(1)), ScreenReview.unmaskedPanel(in: target) {
-            return .invalid
+        if (layout == .hidden || layout == .visible(1)), let issue = ScreenReview.panelIssue(in: target) {
+            return .invalid(issue)
         }
         return layout
     }
 
-    private struct Surface: Equatable {
+    private struct Surface {
         let tabs: Bool
         let keyboard: PilotKeyboard
     }
@@ -144,18 +144,20 @@ final class MusePilot: XCTestCase {
 
     private struct Sampling {
         let opening: Bool
+        let expectingKeyboard: Bool
         var earliest = ContinuousClock.now
         var adjacent: Surface?
         var stability = PilotFrame.Stability()
 
         var timeout: any Error {
+            if let change = stability.keyboardChange { return change }
             if opening { return stability.openingTimeout }
             return PilotBlock.unstable
         }
     }
 
     private func read(_ sampling: inout Sampling,
-                      until deadline: ContinuousClock.Instant) async throws -> PilotFrame.Sample {
+                      until deadline: ContinuousClock.Instant) async throws -> PilotFrame.Sample? {
         if .now < sampling.earliest {
             sampling.adjacent = nil
             try await Task.sleep(until: min(sampling.earliest, deadline), clock: .continuous)
@@ -168,7 +170,10 @@ final class MusePilot: XCTestCase {
             if attempt > 0 { sampling.stability = PilotFrame.Stability() }
             let before = try sampling.adjacent ?? surface()
             sampling.adjacent = nil
-            guard before.keyboard != .invalid else { continue }
+            if let issue = before.keyboard.failure {
+                guard attempt == 0, .now < deadline else { throw issue }
+                continue
+            }
             guard visible else { throw LostForeground() }
             guard .now < deadline else { throw sampling.timeout }
             sampling.earliest = (sampling.opening ? .now : started) + .milliseconds(150)
@@ -176,17 +181,29 @@ final class MusePilot: XCTestCase {
                 PilotFrame.sample(target.screenshot().image, tabBar: before.tabs, keyboardTop: before.keyboard.top)
             }
             guard visible else { throw LostForeground() }
+            let after: Surface
             if sampling.opening {
                 // During app opening, one live check between consecutive
                 // captures can verify both sides. Never carry it over a wait.
                 await Task.yield()
-                let after = try surface()
-                guard before == after else { continue }
-                if image != nil { sampling.adjacent = after }
+                after = try surface()
             } else {
-                guard before.keyboard == keyboard() else { continue }
+                after = Surface(tabs: before.tabs, keyboard: keyboard())
             }
-            if let image { return image }
+            if let issue = before.keyboard.mismatch(with: after.keyboard) {
+                // Drop both the image and all prior stability evidence on
+                // the first transition. Keep its reason until a valid sample.
+                if sampling.stability.restart(after: issue, expectingKeyboard: sampling.expectingKeyboard) {
+                    return nil
+                }
+                guard attempt == 0, .now < deadline else { throw issue }
+                continue
+            }
+            guard before.tabs == after.tabs else { continue }
+            if let image {
+                if sampling.opening { sampling.adjacent = after }
+                return image
+            }
             if attempt == 1 { throw PilotBlock.image }
         }
         throw PilotBlock.keyboardMask
@@ -199,11 +216,11 @@ final class MusePilot: XCTestCase {
                          expectingKeyboard: Bool = false) async throws -> PilotFrame {
         let deadline = min(end, .now + .seconds(3))
         let keyboardDeadline = min(deadline, .now + .milliseconds(950))
-        var sampling = Sampling(opening: roaming && last == nil)
+        var sampling = Sampling(opening: roaming && last == nil, expectingKeyboard: expectingKeyboard)
         var local: PilotFrame?
         while .now < deadline {
             guard visible else { throw LostForeground() }
-            let next = try await read(&sampling, until: deadline)
+            guard let next = try await read(&sampling, until: deadline) else { continue }
             guard .now < deadline else { break }
             // A search sheet may look stable before its keyboard appears.
             let waiting = expectingKeyboard && next.keyboardTop == nil && .now < keyboardDeadline
@@ -391,6 +408,7 @@ final class MusePilot: XCTestCase {
         do { try await drive() }
         catch is LostForeground { await fail(.leftApp) }
         catch let stage as PilotOpeningTimeout { await fail(.blocked(.unstable, opening: stage)) }
+        catch let issue as PilotKeyboardIssue { await fail(.blocked(.keyboardMask, keyboard: issue)) }
         catch let block as PilotBlock { await fail(.blocked(block)) }
         catch let issue as PilotFieldIssue { await fail(.fieldRejected(issue)) }
     }
@@ -578,9 +596,8 @@ final class MusePilot: XCTestCase {
                 let cutoff = min(end, .now + .seconds(1.1))
                 try wire.send(.prepared)
                 guard try await wire.next(until: cutoff) == .commit else { return }
-                let latestKeyboard = keyboard()
-                guard latestKeyboard != .invalid, latestKeyboard.top == before.keyboardTop
-                else { throw PilotBlock.keyboardMask }
+                let approved = before.keyboardTop.map(PilotKeyboard.visible) ?? .hidden
+                if let issue = approved.mismatch(with: keyboard()) { throw issue }
                 try checkCapture()
                 guard .now < cutoff, grant.spend(key, motion, now: now) else { return }
                 try wire.send(.dispatching)
