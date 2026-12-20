@@ -5,28 +5,6 @@ import UIKit
 /// Runner ticket. The runner presents Muse before it accepts an app choice.
 @MainActor final class PilotSession: ObservableObject {
     enum Phase { case linking, waiting, reading, thinking, ended }
-    enum LocalStep {
-        case find(String), gesture(PilotMotion)
-
-        init?(_ raw: String) {
-            switch raw {
-            case "↑", "Swipe up": self = .gesture(.swipeUp)
-            case "↓", "Swipe down": self = .gesture(.swipeDown)
-            case "Swipe left", "Swipe right", "左スワイプ", "右スワイプ":
-                let left = ["Swipe left", "左スワイプ"].contains(raw)
-                guard let motion = PilotMotion.directed(left ? "left" : "right") else { return nil }
-                self = .gesture(motion)
-            default:
-                guard (1...160).contains(raw.utf8.count),
-                      raw == raw.trimmingCharacters(in: .whitespacesAndNewlines),
-                      !raw.unicodeScalars.contains(where: {
-                          CharacterSet.controlCharacters.contains($0) ||
-                          CharacterSet.newlines.contains($0) || $0.properties.isBidiControl
-                      }) else { return nil }
-                self = .find(raw)
-            }
-        }
-    }
 
     let target: PilotTarget?
     var roaming: Bool { target == nil }
@@ -34,13 +12,7 @@ import UIKit
     private var activationPending = false
     private var openingMuse: Task<Void, Never>?
     private var currentApp: String?
-    let steps: [LocalStep]
-    var remote: Bool { steps.isEmpty }
-    var canStartFromMuse: Bool { remote && PilotFeatures.fromMuse }
-    private var reading: PilotReading {
-        if remote { return .hints }
-        return .local(steps.map { if case .find = $0 { return true }; return false })
-    }
+    var canStartFromMuse: Bool { PilotFeatures.fromMuse }
     private let offer: TapTicket.Offer
     private let journal: Journal
     private let started = ContinuousClock.now
@@ -79,19 +51,20 @@ import UIKit
     private weak var presentation: UIViewController?
     private let dismissed: () -> Void
 
-    init?(target: PilotTarget?, steps: [String], offer: TapTicket.Offer,
+    init?(target: PilotTarget?, offer: TapTicket.Offer,
           journal: Journal, dismissed: @escaping () -> Void) {
-        let instructions = steps.compactMap(LocalStep.init)
-        guard steps.count == instructions.count else { return nil }
+        // Only the isolated Simulator lab still selects a single fixture.
         if let target {
-            guard !steps.isEmpty || target.canShare else { return nil }
+            guard target.canShare else { return nil }
+            #if !targetEnvironment(simulator)
+            return nil
+            #endif
         } else {
-            guard PilotFeatures.roaming, steps.isEmpty else { return nil }
+            guard PilotFeatures.roaming else { return nil }
         }
         progress = PilotProgress(started: started)
         self.offer = offer
         self.target = target
-        self.steps = instructions
         self.journal = journal
         self.dismissed = dismissed
     }
@@ -120,7 +93,7 @@ import UIKit
         guard active, worker == nil else { return }
         previousInterrupted = journal.pilotStarted()
         live.begin(progress) { [weak self] in self?.stop() }
-        log(remote ? .pilotRemote : .pilotLocal)
+        log(.pilotRemote)
         if roaming { log(.pilotAutomatic) }
         timer = Task { [weak self, deadline] in
             do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
@@ -139,13 +112,9 @@ import UIKit
                 }
                 self.marker = ""
                 self.log(.pilotLinked)
-                if let target = self.target { try pipe.send(.select(target, self.reading)) }
+                if let target = self.target { try pipe.send(.select(target, .hints)) }
                 else { try pipe.send(.automatic) }
-                if self.remote { try await self.serve() }
-                else {
-                    self.beginWork(.working)
-                    try await self.runLocal()
-                }
+                try await self.serve()
             } catch { self.fail(error) }
         }
     }
@@ -267,35 +236,6 @@ import UIKit
         }
     }
 
-    private func runLocal() async throws {
-        _ = try await execute(.screen)
-        for step in steps {
-            repeat {
-                guard active, let view = current else { return }
-                let motion: PilotMotion
-                var expected: PilotElement?
-                switch step {
-                case .find(let word):
-                    guard !ActionReview.requiresOwner(word) else { stop(.pilotOwnerRequired); return }
-                    let choice = view.locate(word)
-                    guard let point = choice.point else { stop(.pilotNoMatch); return }
-                    expected = choice.element
-                    log(.pilotPoint)
-                    motion = .tap(point)
-                case .gesture(let gesture): motion = gesture
-                }
-                _ = try await self.step(.act(view.frame, motion), expected: expected)
-                guard active else { return }
-                if current?.refreshed == true {
-                    // Only a new, unambiguous label match may replace a stale tap.
-                    guard case .find = step else { stop(.pilotStale); return }
-                }
-            } while current?.refreshed == true
-            guard current?.changed == true else { stop(.pilotUnchanged); return }
-        }
-        stop(.pilotDone)
-    }
-
     private var behindTarget: Bool {
         direct && work.running && UIApplication.shared.applicationState == .background
     }
@@ -320,7 +260,7 @@ import UIKit
         default:
             reply = try await step(command)
         }
-        guard case .image(var image) = reply, remote else { return reply }
+        guard case .image(var image) = reply else { return reply }
         switch command {
         case .screen, .open: lastPublished = nil
         default: break
@@ -368,8 +308,8 @@ import UIKit
         return .image(image)
     }
 
-    /// A concrete input always consumes the latest image. No remote command
-    /// or local batch may carry a target through a screen transition.
+    /// A concrete input always consumes the latest image. No command
+    /// or path may carry a target through a screen transition.
     private func step(_ command: PilotCommand, expected: PilotElement? = nil,
                       until: ContinuousClock.Instant? = nil) async throws -> PilotReply {
         guard active, pendingEnd == nil else { return .refused }
@@ -440,7 +380,7 @@ import UIKit
                 return .refused
             }
             guard .now < observed + .seconds(PilotBudget.frameWindow) else { throw LinkFailure.stopped(.pilotSlow) }
-            if remote { log(.pilotDecision) }
+            log(.pilotDecision)
             showProgress(.working)
             if case .type = motion {
                 guard roaming else { log(.pilotInvalid); return .refused }
@@ -509,10 +449,8 @@ import UIKit
             guard PilotWord.checked(words) != nil else { throw LinkFailure.stopped(.pilotLost) }
         } else if details?.elements.isEmpty == false {
             // A sanitized control list can replace OCR.
-        } else if remote {
+        } else {
             log(.pilotImageOnly)
-        } else if reading.needsText(after: count), changed != false {
-            throw LinkFailure.stopped(.pilotOCRTimeout)
         }
         let observation = PilotObservation(frame: key, jpeg: jpeg, words: words ?? [],
                                            remaining: nil, changed: changed,

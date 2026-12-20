@@ -4,7 +4,6 @@ import SwiftUI
 /// cursor is presented by MuseMouse, including in its app-switcher snapshot.
 struct PilotView: View {
     @ObservedObject var pilot: PilotSession
-    @State private var copied = false
     private var live: Bool { pilot.phase != .ended }
     private var completed: Bool {
         pilot.result == .pilotDone || (pilot.result == .pilotEnd && pilot.outcome == .complete)
@@ -94,26 +93,12 @@ struct PilotView: View {
                      ? String(localized: "Open Muse and say “Use my phone,” followed by what you want to do in \(target.title). Stay in Muse.")
                      : String(localized: "Tell Muse “Use my phone” and what you want to do in \(target.title). Return here right away."))
                     .font(.body).lineSpacing(4)
-                #if !targetEnvironment(simulator)
-                if pilot.target == .clock {
-                    Button {
-                        let sample = String(localized: "Use my phone. Open the stopwatch in Clock. Check the screen and switch to timers. Stop when you see the timers. Don’t start anything.")
-                        UIPasteboard.general.setItems([["public.utf8-plain-text": sample]],
-                                                     options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(180)])
-                        copied = true
-                    } label: {
-                        Label(copied ? String(localized: "Copied") : String(localized: "Copy a two-step Clock request"),
-                              systemImage: copied ? "checkmark" : "doc.on.doc")
-                    }
-                    .buttonStyle(.bordered).font(.subheadline.weight(.medium))
-                }
-                #endif
             }
             Text(String(localized: "Watch when \(target.title) opens. Going Home or switching apps stops the session."))
                 .font(.subheadline).lineSpacing(4).foregroundStyle(.secondary)
         } else {
             ProgressView()
-            if pilot.remote && pilot.phase == .linking {
+            if pilot.phase == .linking {
                 Text(String(localized: "Wait here for the connection. Screen sharing hasn’t started."))
                     .font(.subheadline).foregroundStyle(.secondary)
             }
@@ -161,12 +146,12 @@ struct PilotView: View {
         case .pilotOCRTimeout: return String(localized: "Text recognition timed out before the next action.")
         case .pilotUnchanged: return String(localized: "No change was detected after the action. MuseMouse stopped without retrying.")
         case .pilotUnknown: return String(localized: "The last action could not be verified. Check the app before trying again.")
-        case .backgroundEnded where pilot.remote && !pilot.hasFrame:
+        case .backgroundEnded where !pilot.hasFrame:
             if pilot.canStartFromMuse {
                 return String(localized: "iOS ended the wait before a screen was shared. Prepare your request, reopen MuseMouse, then send it and stay in Muse.")
             }
             return String(localized: "iOS ended the wait before a screen was shared. Next time, come back here as soon as you send your request.")
-        case .backgroundEnded where pilot.remote && pilot.sentFrames > 0 && pilot.count == 0:
+        case .backgroundEnded where pilot.sentFrames > 0 && pilot.count == 0:
             return String(localized: "iOS ended the session after sharing the first screen and before any action. Prepare your request before reopening MuseMouse, then send it in Muse right away.")
         case .backgroundEnded: return String(localized: "iOS ended background processing. Try a shorter request.")
         case .pilotTimeout, .pilotSlow: return String(localized: "The session timed out.")

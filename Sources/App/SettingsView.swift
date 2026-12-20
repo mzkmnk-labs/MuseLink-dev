@@ -23,12 +23,14 @@ struct SettingsView: View {
                     }
                 )).disabled(!model.paired)
                 #else
-                Label("Simulator · manual mode", systemImage: "iphone")
+                Label("Sessions are unavailable in Simulator.", systemImage: "iphone")
                 #endif
             } header: {
                 Text("Sessions")
             } footer: {
+                #if !targetEnvironment(simulator)
                 Text("Open MuseMouse to start. Automatic sessions let Muse move between apps and type. Opening MuseMouse Settings or importing a pairing file never starts a session.")
+                #endif
             }
             Section {
                 LabeledContent("Muse", value: model.paired ? String(localized: "Paired") : String(localized: "Not paired"))

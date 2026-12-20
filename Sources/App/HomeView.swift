@@ -7,19 +7,14 @@ struct HomeView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
-                switch model.policy.mode {
-                case .automatic:
+                if model.policy.starting {
                     ProgressView("Starting a session…").padding(.vertical, 80)
-                case .manual:
-                    ManualView(model: model)
-                case .idle:
-                    if model.paired {
-                        ready
-                    } else {
-                        setup
-                    }
+                } else if model.paired {
+                    ready
+                } else {
+                    setup
                 }
-                if let event = model.latest.first, model.policy.mode == .idle {
+                if let event = model.latest.first, !model.policy.starting {
                     NavigationLink {
                         ActivityView(model: model)
                     } label: {
@@ -72,29 +67,23 @@ struct HomeView: View {
             Button("How to pair on a Mac") { showSetup = true }
                 .font(.subheadline.weight(.semibold)).frame(minHeight: 38)
         }
-        VStack(alignment: .leading, spacing: 12) {
-            Label("Try it offline", systemImage: "iphone").font(.headline)
-            Text("Open MuseMouse and choose On this device. You can test a screen action without pairing or sending images to Muse.")
-                .font(.subheadline).foregroundStyle(.secondary).lineSpacing(3)
-        }.panel()
     }
 
     @ViewBuilder private var ready: some View {
+        #if targetEnvironment(simulator)
+        hero("Paired with Muse", "Sessions are unavailable in Simulator.")
+        #else
         hero("Paired with Muse", model.automatic
              ? "Open MuseMouse to start a session. MuseMouse Settings will briefly appear, then Muse will open."
-             : "Open MuseMouse to choose an app and start a session.")
+             : "Sessions are off. In Settings, turn on “Start automatically with MuseMouse”, then open MuseMouse again.")
         VStack(alignment: .leading, spacing: 18) {
-            if model.automatic {
-                GuideStep(icon: "bubble.left", title: "Ask in Muse",
-                          detail: "Say “Use my phone. Open Clock and show the stopwatch. Don’t start it.” Stay in Muse while it connects.")
-            } else {
-                GuideStep(icon: "hand.tap", title: "Choose a mode",
-                          detail: "Try a local action or share one app with Muse. For multiple apps, enable automatic sessions in Settings.")
-            }
+            GuideStep(icon: "bubble.left", title: "Ask in Muse",
+                      detail: "When Muse opens, tell it what you want to do.")
             Divider()
             GuideStep(icon: "eye", title: "Watch the screen",
                       detail: "Actions affect real apps. Go to the Home Screen to stop. A session lasts up to three minutes.")
         }.panel()
+        #endif
     }
 }
 

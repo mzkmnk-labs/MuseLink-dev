@@ -6,18 +6,16 @@
 
 Ask Muse to use apps on your own iPhone while you watch. After setup, open **MuseMouse** (the Runner), wait for Muse and describe what you want. Muse chooses the next step from the screen. You see the actual app open and change on your phone.
 
-> Use my phone. Open Clock, show the stopwatch, then switch to timers. Stop there without starting anything.
-
 **Development preview for supervised testing.** You need a Mac for initial registration, signing and updates. Sessions run on the iPhone with an internet connection. There is no companion board, desktop relay, Shortcuts workflow or change to your VPN. This repository distributes source code. It includes no account, token, profile or signed app.
 
 ## Try it
 
 1. Use an iPhone running iOS 27 or later that you own and can supervise. On your Mac, install Xcode 27 and XcodeGen.
-2. [Sign and install both apps](docs/setup.md#2-prepare-development-signing). You can first try a local navigation example without a Muse account. A development-signed Apple UI test Runner is required for screen control.
+2. [Sign and install both apps](docs/setup.md#2-prepare-development-signing). A development-signed Apple UI test Runner is required for screen control.
 3. [Register your Muse account](docs/setup.md#4-register-with-muse-once) with your own SDK token, import the pairing file in **MuseMouse Settings** and choose **Enable automatic sessions**. Delete both copies of the transfer file after import.
 4. Open **MuseMouse** to authorize one session. MuseMouse Settings briefly appears and opens Muse. Send your request promptly. To stop, go Home or use **Stop** when available.
 
-Opening MuseMouse Settings or importing a file never starts a session. You can switch back to manual starts there. If you cannot sign the optional progress widget, the [two-app setup](docs/setup.md#2-prepare-development-signing) also works without it.
+Opening MuseMouse Settings, importing a file, receiving a notification or returning to the foreground never starts or renews a session. Turn off **Settings → Start automatically with MuseMouse** to keep the start icon idle. If you cannot sign the optional progress widget, the [two-app setup](docs/setup.md#2-prepare-development-signing) also works without it.
 
 ## What a session can do
 

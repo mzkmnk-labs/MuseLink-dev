@@ -10,7 +10,7 @@ Use a development iPhone you own and can supervise. A Mac prepares two local bui
 
 - Use Xcode 27 with support for your iOS version, [XcodeGen](https://github.com/yonaskolb/XcodeGen), Python 3.9 or later and an iPhone running iOS 27 or later. Select the full Xcode installation for command line tools.
 - Connect the unlocked iPhone to Xcode, trust your own Mac, review Apple's [Developer Mode instructions](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device) and wait for device preparation to finish. Enabling Developer Mode changes your device's security settings.
-- For remote sessions, sign in to Muse on the iPhone. You need internet access and your own [Muse Gadget SDK token](https://gadgets.muse.ai/settings/sdk-tokens). Review the [SDK terms](https://gadgets.muse.ai/sdk-terms). The local test below needs no Muse token.
+- Sign in to Muse on the iPhone. You need internet access and your own [Muse Gadget SDK token](https://gadgets.muse.ai/settings/sdk-tokens). Review the [SDK terms](https://gadgets.muse.ai/sdk-terms).
 
 From the repository root, run the offline checks, then generate and open the Xcode project. The checks do not launch a Simulator, connect to a phone, start Bluetooth or sign an app.
 
@@ -64,13 +64,11 @@ The installer regenerates the project and builds both apps with existing local d
 | Use | Display name and icon requested by the build | Previous name / build product |
 | --- | --- | --- |
 | Start a session | **MuseMouse** · cursor | MusePilot-Runner · `MusePilot-Runner.app` |
-| Pair, change modes or view activity | **MuseMouse Settings** · gear with a cursor | MuseMouse · `MuseMouse.app` |
+| Pair, manage consent or view activity | **MuseMouse Settings** · gear with a cursor | MuseMouse · `MuseMouse.app` |
 
 On an update, check both apps before starting. The build now assigns the cursor to the Runner. The actual Home Screen labels and icons need confirmation on a development-signed iPhone. The Runner may have a suffix such as `-Runner`. If unsure, check the full names in the App Library before tapping.
 
 To keep just the start icon on the Home Screen, touch and hold **MuseMouse Settings**, choose **Remove App → Remove from Home Screen** and keep both apps installed. Swipe left past the last Home Screen and search the App Library for **MuseMouse Settings**. Opening it or importing a pairing file never starts a session.
-
-**Optional local check** — Open MuseMouse before pairing. MuseMouse Settings starts in **On this device** mode. Select **Clock**, tap the **Stopwatch → Timers** example to fill in the labels, then tap **Start** within 90 seconds. If your Clock app uses another language, enter its actual tab labels separated by `→`. Allow local network access for the connection on this phone if prompted. Watch for the Clock tabs to change. This checks the runner without sending screenshots to Muse.
 
 ## 4. Register with Muse once
 
@@ -79,15 +77,17 @@ To keep just the start icon on the Home Screen, touch and hold **MuseMouse Setti
 3. At `P02`, approve **only if you just selected MG-mac yourself**. Click **Allow connection** or press Return in the terminal within 90 seconds. Approval sends your SDK token to the connected phone. Cancel unexpected requests with Control-C.
 4. If a Wi-Fi scan appears, approve on the Mac first. After `P09`, tap **Try Again** if needed, then select **Use current connection**. Leave the password empty. This entry represents the phone's existing connection. MuseMouse does not scan for Wi-Fi networks or change your VPN.
 5. Wait for `P00`. In Finder, use **Go → Go to Folder** and enter `~/Library/Application Support/MuseLink`. The transfer folder still uses the original app name. Transfer `muse-pairing.json` privately to **On My iPhone** in Files, for example via AirDrop to your own phone. The file contains account credentials. Keep it out of cloud storage, shared folders, repositories and support tickets.
-6. In **MuseMouse Settings**, choose **Import pairing file** and select the JSON file. Choose **Enable automatic sessions** to start automatically when you open MuseMouse, or **Keep manual mode** to choose a test each time. After successful import, remove the transfer file from both devices, including Trash and Recently Deleted.
+6. In **MuseMouse Settings**, choose **Import pairing file** and select the JSON file. Review the requested access. Choose **Enable automatic sessions** to allow future launches, or **Not now** to leave sessions off. Replacing a pairing requires fresh consent. After successful import, remove the transfer file from both devices, including Trash and Recently Deleted.
 
 ## 5. Start a supervised session
 
-With automatic sessions enabled, opening **MuseMouse** authorizes screen sharing and input for that session. Hold the iPhone in portrait. MuseMouse Settings appears briefly and opens Muse. Send a short request as soon as Muse opens, then watch without switching apps. You don't have to open Clock first.
+In **MuseMouse Settings → Settings**, use **Start automatically with MuseMouse** to enable or disable sessions. When it’s off, opening **MuseMouse** shows setup instructions and stays idle. Enabling it, receiving a notification or returning to the app cannot start or renew a session.
 
-> Use my phone. Open Clock, show the stopwatch, then switch to timers. Stop there without starting anything.
+After opting in, open **MuseMouse** to authorize one supervised session. If prompted for local network access, allow it for the connection between the two apps on this phone. After a stop or interruption, check the result before opening **MuseMouse** again.
 
-Home stops the session. Use **Stop** in MuseMouse Settings or on its Live Activity when available. If iOS switches to its own progress display, use the system cancel control. The session has a three-minute maximum and no fixed action count. Recognized payments, deletions and Wallet requests end the session for you to review. Detection can miss actions. Typed content can appear in a screenshot. iOS can end background work early. Keep the request short and check the result yourself. To change modes, open MuseMouse Settings and use **Settings → Start automatically with MuseMouse**. In manual mode, open MuseMouse. In MuseMouse Settings, choose **Ask Muse** or **On this device** and tap **Start** within 90 seconds.
+Hold the iPhone in portrait. MuseMouse Settings appears briefly and opens Muse. Ask Muse to use your phone, name the app and say where to stop. Send the request promptly and watch without switching apps.
+
+Home stops the session. Use **Stop** in MuseMouse Settings or on its Live Activity when available. If iOS switches to its own progress display, use the system cancel control. The session has a three-minute maximum and no fixed action count. Recognized payments, deletions and Wallet requests end the session for you to review. Detection can miss actions. Typed content can appear in a screenshot. iOS can end background work early. Keep the request short and check the result yourself.
 
 ## Troubleshooting
 

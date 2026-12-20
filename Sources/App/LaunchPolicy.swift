@@ -1,28 +1,22 @@
-import Foundation
+/// Only the initial Runner launch can supply an offer. Claim it before
+/// awaiting the UI so repeated view tasks cannot start a second session.
+struct LaunchPolicy<Offer> {
+    private var pending: Offer?
+    private(set) var starting = false
 
-/// The automatic path is decided once, before showing any setup UI. A file
-/// import, preference change or later foreground event cannot opt this launch in.
-struct LaunchPolicy {
-    enum Mode: Equatable { case idle, manual, automatic }
-    private(set) var mode: Mode
-
-    init(hasOffer: Bool, supported: Bool, paired: Bool, optedIn: Bool) {
-        mode = hasOffer ? (supported && paired && optedIn ? .automatic : .manual) : .idle
+    init(offer: Offer?, supported: Bool, paired: Bool, optedIn: Bool) {
+        pending = supported && paired && optedIn ? offer : nil
     }
 
-    mutating func fallBack() {
-        if mode == .automatic { mode = .manual }
+    mutating func begin() -> Offer? {
+        guard let offer = pending else { return nil }
+        pending = nil
+        starting = true
+        return offer
     }
 
-    mutating func consume() { mode = .idle }
-
-    static func labels(_ text: String) -> [String]? {
-        let labels = text.components(separatedBy: CharacterSet.newlines.union(CharacterSet(charactersIn: "→")))
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-        guard labels.allSatisfy({
-            (1...160).contains($0.utf8.count) &&
-            !$0.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) || $0.properties.isBidiControl })
-        }) else { return nil }
-        return labels
+    mutating func invalidate() {
+        pending = nil
+        starting = false
     }
 }
