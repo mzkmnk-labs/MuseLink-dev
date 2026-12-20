@@ -91,8 +91,12 @@ Home stops the session. Use **Stop** in MuseMouse Settings or on its Live Activi
 
 ## Troubleshooting
 
+For automatic start, open **MuseMouse** (cursor) once and let it open **MuseMouse Settings**, then Muse. Wait for Muse to appear automatically before sending a request.
+
 | Signal | Next step |
 | --- | --- |
+| The cursor app stays black or returns Home | After the attempt ends, check **MuseMouse Settings → Activity** for a new `U01`. If the last launch is older, the displayed session belongs to a previous attempt. With no session running, close just the unresponsive cursor app in the app switcher. Try once on the unlocked phone with mirroring stopped. Keep your pairing and VPN settings. |
+| `M30` then `U25` without `U05` | A required screen was no longer active during connection setup. `U04` confirms the local Runner link, `U05` confirms Muse registration and `U58` confirms Muse in front. Avoid switching apps yourself during startup. |
 | `I04` / `I06` | Check the profiles, team, base ID and device in Xcode for every target in step 2. If only MuseProgress cannot be provisioned, follow the `project-core.yml` and `--without-activity` instructions above. |
 | `I12` | Installation could not be confirmed. Check the unlocked phone before trying again. |
 | `P04` | Check the transfer folder. The helper never overwrites an existing pairing file. |
@@ -107,6 +111,6 @@ Home stops the session. Use **Stop** in MuseMouse Settings or on its Live Activi
 | A search field moves or the tap is still pending | If Muse sees `refresh_once`, it should read the screen once. If it sees `input_pending`, it should collect the result with `phone.screen`. Do not repeat the tap. Check for a prompt covering the field. |
 | Text was not verified | `U77` means the field passed the readiness check. `U74` confirms a local match. For `U79`, `U80` or `U93`–`U96`, check the keyboard and field. For `U29`, `U75` or `U76`, check what was actually entered before doing anything else. |
 | The latest session ends with `U81` and `U44` | Muse lost foreground before any app request. **Activity → Copy earlier app attempt** selects the most recent earlier session with an app request or frame, if available. |
-| Muse does not open or stops after one screen | Open Muse first and prepare a draft. Reopen MuseMouse and send immediately when Muse appears. In MuseMouse Settings, check **Activity → Copy latest session**. |
+| Muse opens but stops after one screen | Prepare a short draft before starting the next session. Send it as soon as Muse opens automatically. Check **Activity → Copy latest session** in MuseMouse Settings after the session ends. |
 
 See the [diagnostic guide](architecture.md#useful-diagnostic-codes) for session codes. When reporting a problem, share only the necessary event codes and versions. Omit identifiers, timestamps, screenshots of personal data, pairing files and raw Xcode output. In MuseMouse Settings, **Settings → Forget pairing** clears the local registration. To remove the remote gadget, use Muse's device settings. If a token was exposed, revoke it in [SDK tokens](https://gadgets.muse.ai/settings/sdk-tokens).

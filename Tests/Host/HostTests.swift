@@ -91,6 +91,17 @@ import Foundation
         let failed = Journal(store: defaults).report(earlier: true)
         precondition(failed.hasPrefix("MuseMouse / build 3 / iOS 27.1\n"))
         precondition(failed.contains("U63") && failed.contains("U90") && failed.hasSuffix("U23 30ms"))
+        // Opening Settings alone leaves the last launch and its stop intact.
+        // A new offer starts its own report even if setup never completes.
+        next.add(Entry(.pilotLinked, ms: 10))
+        next.add(Entry(.registering, ms: 20))
+        next.add(Entry(.pilotLeft, ms: 30))
+        let reopened = Journal(store: defaults)
+        precondition(reopened.latestSession == next.latestSession)
+        precondition(reopened.report().hasSuffix("U25 30ms"))
+        let launch = Entry(.pilotLaunch, build: "5", system: "27.2")
+        next.add(launch)
+        precondition(Journal(store: defaults).latestSession == [launch])
         // Even a cold launch for a stale widget cannot consume the notice.
         precondition(next.pilotStarted())
         next.pilotEnded()

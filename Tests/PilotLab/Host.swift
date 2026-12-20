@@ -100,6 +100,7 @@ enum PairingVault {
         let channel = MuseChannel(roaming: roaming)
         try send(channel.begin())
         try send(channel.authenticate(try await next(0)))
+        report(.registering)
         for frame in try channel.register(node: "pilot-test") { try send(frame) }
         for index in 1...400 {
             let delivery = try channel.receive(try await next(index))

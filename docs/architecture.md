@@ -78,8 +78,13 @@ The custom Live Activity can be disabled by iOS or omitted during signing. The a
 
 ## Useful diagnostic codes
 
+Settings records `U01` when it accepts a fresh launch offer, before checking the pairing. Opening Settings directly or bringing an existing process back to the front creates no new offer. Check the last received launch time in Activity before attributing an old stop to a new attempt.
+
+For a launch that never reaches Settings, the Runner emits fixed codes to the system log under subsystem `MuseMouse`, category `RunnerStartup`. `R01` marks entry to the test, `R02` a failed host identity check, `R03` the call to launch Settings and `R04` its return. Settings can record `U01` during that call. These codes do not grant access or confirm a connection. The system may discard records. Share only the codes, never a system log export.
+
 | Codes | Interpretation |
 | --- | --- |
+| `U01`, `U04` | Settings received a valid launch offer, then the local Runner connection was confirmed |
 | `M20`, `M23`, `M35`, `M30`, `U05` | Opening the link, exchanging greetings, registering and becoming ready |
 | `M43`, `U13` | Finish requested, then normal local completion. A rejected request can be followed by `U26` or `U98` instead |
 | `M44` | The host could not confirm sending the terminal reply. The Runner was already revoked |
@@ -91,6 +96,7 @@ The custom Live Activity can be disabled by iOS or omitted during signing. The a
 | `U57`, `U58`, `U59`, `U20`, `U63` | Automatic session, Muse is visible, target requested, Runner is about to activate it, target entered |
 | `U07`, `U12` | Screen checked locally, image transmitted to the peer |
 | `U10`, `U99`, `U48`, `U11`, `U28` | Host committed, Runner passed its final checks and is about to call XCTest, input returned, visible change, no visible change |
+| `U19`, `U25` | Settings entered the background during handoff, or a required screen was no longer active. A stop before `U05` can occur while registering |
 | `U23` | Unsafe capture or contact. After `U63` and before the first `U07`, the app opened but no screen was shared. Check the preceding code |
 | `U29`, `U31` | Input outcome unknown or previous session interrupted. Inspect the app before doing anything else |
 | `U37`, `U38` | Screen changed before input. A replacement was returned |

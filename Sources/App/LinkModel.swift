@@ -23,8 +23,14 @@ import UniformTypeIdentifiers
     private static let preference = "automatic-sessions.v1"
 
     init() {
-        PilotLiveProgress.cleanup()
         let ticket = TapTicket.Offer(ProcessInfo.processInfo.environment[PilotBox.offerKey])
+        // Record receipt before activity cleanup and Keychain access. The
+        // offer alone cannot opt the owner in or start a session.
+        if ticket != nil {
+            let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+            journal.add(Entry(.pilotLaunch, build: build, system: UIDevice.current.systemVersion))
+        }
+        PilotLiveProgress.cleanup()
         let linked = PairingVault.load() != nil
         let optedIn = linked && UserDefaults.standard.bool(forKey: Self.preference)
         offer = ticket
@@ -32,10 +38,6 @@ import UniformTypeIdentifiers
         automatic = optedIn
         policy = LaunchPolicy(hasOffer: ticket != nil, supported: PilotFeatures.roaming,
                               paired: linked, optedIn: optedIn)
-        if ticket != nil {
-            let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
-            journal.add(Entry(.pilotLaunch, build: build, system: UIDevice.current.systemVersion))
-        }
         entries = journal.entries
         journal.changed = { [weak self] in
             guard let self else { return }

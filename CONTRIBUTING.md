@@ -65,6 +65,7 @@ Run `bash scripts/test-pilot-loop.sh --finish-lifecycle` on the dedicated Simula
 Keep the virtual environment and `SDK` from the protocol checks active. PilotLab builds a Simulator-only host, Runner, board, writer and chat. It substitutes a local SDK peer for the Muse service and limits app selection to these fixtures. A separate Vision process reads returned JPEGs. The tests never require your pairing file or private apps.
 
 ```sh
+bash scripts/test-pilot-loop.sh "$SDK" --link-exit --chat-exit
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --elements --path --path-tabs --partial --danger
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --refresh-field --late-field --pending-field
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --opening-field --unstable-screen
@@ -82,6 +83,8 @@ The `--path-tabs` case opens a test tab bar and follows two Japanese labels in o
 In a single-app session, `--keyboard` must withhold the first image and all hints even for a non-secure editor. The field cases check Japanese input against the rendered image and the Runner's readback. `--dense-field` requires the size fallback before the first screen. `--anonymous-field` and `--renamed-field` move a search field before the keyboard appears. `--stale-field` changes the screen before typing and requires a fresh decision. `--pending-field` submits duplicate requests and verifies exactly one app activation, one tap and one text entry.
 
 `--duplicate-field` requires a coordinate tap on a field with a duplicate identifier to stop before commitment. `--button-field`, `--replaced-field`, `--reused-field` and `--no-keyboard` require the Runner to reject text without a second input, even if a replacement control reuses the original role and identifier. `--custom-panel` presents a docked input view without a keyboard role. Its refresh must stop with `U89` and no image payload.
+
+`--link-exit` leaves the host after the peer receives registration but before it replies. Expect `M30` then `U25`, with no ready signal, frame or input. `--chat-exit` exercises the later loss of the chat app.
 
 `--opening-field` covers a dense screen during activation. The first shared image must show the uncovered field and the input must match. In `--unstable-screen` the cover keeps moving. Expect `U91` followed by `U23`, with no shared image or input.
 

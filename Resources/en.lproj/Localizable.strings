@@ -69,6 +69,7 @@
 "Keyboard not detected" = "Keyboard not detected";
 "Keychain unavailable" = "Keychain unavailable";
 "Labels to tap" = "Labels to tap";
+"Last launch received" = "Last launch received";
 "Last session" = "Last session";
 "Left Muse before opening an app" = "Left Muse before opening an app";
 "Let Muse see and operate apps on this iPhone during sessions you start." = "Let Muse see and operate apps on this iPhone during sessions you start.";
@@ -133,10 +134,10 @@
 "Return to MuseMouse Settings immediately after sending your request in Muse." = "Return to MuseMouse Settings immediately after sending your request in Muse.";
 "Review this action yourself" = "Review this action yourself";
 "Run the pairing tool" = "Run the pairing tool";
+"Runner confirmed Muse in front" = "Runner confirmed Muse in front";
 "Runner connected" = "Runner connected";
 "Runner is activating the app" = "Runner is activating the app";
 "Runner is starting the input" = "Runner is starting the input";
-"Runner opened" = "Runner opened";
 "Say “Use my phone. Open Clock and show the stopwatch. Don’t start it.” Stay in Muse while it connects." = "Say “Use my phone. Open Clock and show the stopwatch. Don’t start it.” Stay in Muse while it connects.";
 "Screen change detected" = "Screen change detected";
 "Screen check failed" = "Screen check failed";
@@ -145,7 +146,10 @@
 "Only one screen sample verified" = "Only one screen sample verified";
 "Screen size or mask changed" = "Screen size or mask changed";
 "Large visual change detected" = "Large visual change detected";
+"Settings moved to the background" = "Settings moved to the background";
+"Settings received the Runner launch" = "Settings received the Runner launch";
 "Small change needed another check" = "Small change needed another check";
+"The required screen was no longer active." = "The required screen was no longer active.";
 "Time ran out during final screen review" = "Time ran out during final screen review";
 "Screen read" = "Screen read";
 "Screen rechecked" = "Screen rechecked";
@@ -220,7 +224,6 @@
 "Watch when %@ opens. Going Home or switching apps stops the session." = "Watch when %@ opens. Going Home or switching apps stops the session.";
 "When Muse opens, tell it what you want to do." = "When Muse opens, tell it what you want to do.";
 "Working" = "Working";
-"You left the active screen." = "You left the active screen.";
 "iOS ended background processing. Try a shorter request." = "iOS ended background processing. Try a shorter request.";
 "iOS ended background work" = "iOS ended background work";
 "iOS ended the session after sharing the first screen and before any action. Prepare your request before reopening MuseMouse, then send it in Muse right away." = "iOS ended the session after sharing the first screen and before any action. Prepare your request before reopening MuseMouse, then send it in Muse right away.";

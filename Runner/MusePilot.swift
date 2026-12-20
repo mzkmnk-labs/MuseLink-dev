@@ -1,3 +1,4 @@
+import OSLog
 import XCTest
 import UIKit
 
@@ -5,18 +6,27 @@ import UIKit
 /// network service, action URL, persistent pairing or background startup.
 final class MusePilot: XCTestCase {
     @MainActor func testSelectedApplication() async throws {
+        // Settings cannot record a launch that never reaches it. Keep these
+        // system log messages literal, with no identifiers or launch data.
+        let startup = Logger(subsystem: "MuseMouse", category: "RunnerStartup")
+        startup.notice("R01")
         continueAfterFailure = false
-        guard let hostID = PilotTarget.runnerHost else { throw TapFault.invalid }
-        PilotRecognition.prepare()
+        guard let hostID = PilotTarget.runnerHost else {
+            startup.error("R02")
+            throw TapFault.invalid
+        }
         let ticket = TapTicket()
         let host = XCUIApplication(bundleIdentifier: hostID)
         host.launchEnvironment[PilotBox.offerKey] = ticket.offer()
         host.launchEnvironment[PilotFeatures.key] = "1"
         host.launchEnvironment[PilotFeatures.roamingKey] = "1"
+        startup.notice("R03")
         host.launch()
+        startup.notice("R04")
         let predicate = NSPredicate(format: "identifier BEGINSWITH %@", PilotBox.prefix)
         let badge = host.descendants(matching: .any).matching(predicate).firstMatch
         let deadline = ContinuousClock.now + .seconds(TapTicket.lifetime)
+        PilotRecognition.prepare()
         while !Task.isCancelled, .now < deadline, host.state == .runningForeground {
             if badge.exists, let wire = try? PilotWire.connect(marker: badge.identifier, ticket: ticket) {
                 defer { wire.close() }

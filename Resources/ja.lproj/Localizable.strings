@@ -69,6 +69,7 @@
 "Keyboard not detected" = "キーボードを検出できませんでした";
 "Keychain unavailable" = "キーチェーンを利用できません";
 "Labels to tap" = "タップする文字";
+"Last launch received" = "最後に起動要求を受信した日時";
 "Last session" = "直近のセッション";
 "Left Muse before opening an app" = "対象アプリを開く前にMuseから移動";
 "Let Muse see and operate apps on this iPhone during sessions you start." = "自分で開始したセッション中に、MuseがこのiPhoneの画面を見ながらアプリを操作します。";
@@ -133,10 +134,10 @@
 "Return to MuseMouse Settings immediately after sending your request in Muse." = "Museで依頼したら、画面の取得を待たずにMuseMouse Settingsに戻ってください。";
 "Review this action yourself" = "ご本人の操作が必要です";
 "Run the pairing tool" = "登録ツールを実行";
+"Runner confirmed Muse in front" = "RunnerがMuseの前面表示を確認";
 "Runner connected" = "Runnerに接続";
 "Runner is activating the app" = "Runnerが対象アプリを起動中";
 "Runner is starting the input" = "Runnerが操作を開始";
-"Runner opened" = "Runnerを起動";
 "Say “Use my phone. Open Clock and show the stopwatch. Don’t start it.” Stay in Muse while it connects." = "「スマホ操作して。時計でストップウォッチを表示して。開始はしないで」と伝え、Museを開いたままお待ちください。";
 "Screen change detected" = "画面の変化を確認";
 "Screen check failed" = "画面の確認に失敗";
@@ -145,7 +146,10 @@
 "Only one screen sample verified" = "確認できた画像は1枚だけでした";
 "Screen size or mask changed" = "画面サイズまたはマスク範囲が変わりました";
 "Large visual change detected" = "画面に大きな変化がありました";
+"Settings moved to the background" = "Settingsがバックグラウンドに移行";
+"Settings received the Runner launch" = "SettingsがRunnerから起動要求を受信";
 "Small change needed another check" = "小さな変化があり、追加の確認が必要でした";
+"The required screen was no longer active." = "必要な画面がアクティブでなくなりました。";
 "Time ran out during final screen review" = "画面の最終確認中に時間切れになりました";
 "Screen read" = "画面を読み取り";
 "Screen rechecked" = "画面を再確認";
@@ -220,7 +224,6 @@
 "Watch when %@ opens. Going Home or switching apps stops the session." = "%@が開いたら、そのまま見守ってください。ホームに戻るか、別のアプリに移ると停止します。";
 "When Muse opens, tell it what you want to do." = "Museが開いたら、やりたいことを伝えてください。";
 "Working" = "動作中";
-"You left the active screen." = "操作中の画面から離れました。";
 "iOS ended background processing. Try a shorter request." = "iOSがバックグラウンド処理を終了しました。依頼を短く区切ってください。";
 "iOS ended background work" = "iOSがバックグラウンド処理を終了";
 "iOS ended the session after sharing the first screen and before any action. Prepare your request before reopening MuseMouse, then send it in Muse right away." = "最初の画面を送ったあと、操作を実行する前にiOSの処理時間が終わりました。依頼文を用意し、MuseMouseを開き直したらMuseですぐに送ってください。";

@@ -14,6 +14,13 @@ struct ActivityView: View {
                 List {
                     if !model.latest.isEmpty {
                         Section {
+                            if let launch = model.latest.last(where: { $0.code == .pilotLaunch }) {
+                                LabeledContent("Last launch received") {
+                                    Text(Date(timeIntervalSince1970: Double(launch.at) / 1000),
+                                         format: .dateTime.month().day().hour().minute().second())
+                                        .monospacedDigit()
+                                }
+                            }
                             Button {
                                 model.copySession()
                                 copied = .latest
@@ -101,7 +108,7 @@ extension Mark {
         case .pilotReplyUnconfirmed: String(localized: "Could not confirm sending the final reply")
         case .backgroundEnded, .pilotProcessingExpired, .pilotGraceExpired, .pilotTimeUnavailable:
             String(localized: "iOS ended background work")
-        case .pilotLaunch: String(localized: "Runner opened")
+        case .pilotLaunch: String(localized: "Settings received the Runner launch")
         case .pilotLocal: String(localized: "Local session started")
         case .pilotRemote, .pilotAutomatic: String(localized: "Muse session started")
         case .pilotLinked: String(localized: "Runner connected")
@@ -113,9 +120,12 @@ extension Mark {
         case .pilotCommit: String(localized: "Input requested from Runner")
         case .pilotInputReturned: String(localized: "Input call returned")
         case .pilotChanged, .pilotDone: String(localized: "Screen change detected")
-        case .pilotStopped, .pilotLeft, .pilotFocusLost: String(localized: "Session stopped")
+        case .pilotStopped, .pilotFocusLost: String(localized: "Session stopped")
+        case .pilotLeft: String(localized: "The required screen was no longer active.")
         case .pilotInterrupted: String(localized: "Previous session interrupted")
-        case .pilotWaiting, .pilotHandoff, .pilotMuseReady, .pilotOpenForConnection:
+        case .pilotHandoff: String(localized: "Settings moved to the background")
+        case .pilotMuseReady: String(localized: "Runner confirmed Muse in front")
+        case .pilotWaiting, .pilotOpenForConnection:
             String(localized: "Waiting in Muse")
         case .pilotLost, .pilotBusy, .pilotVersion: String(localized: "Reopen MuseMouse")
         case .pilotUnsafe, .pilotStale, .pilotWrongSource, .pilotInvalid, .pilotRejected, .pilotNoMatch:

@@ -21,7 +21,7 @@ def decode(framed):
     return json.loads(framed[4:])
 
 
-def run(client, *, pilot=True, observe=None, roaming=False):
+def run(client, *, pilot=True, observe=None, roaming=False, before_ack=None):
     """Use an SDK responder with the Swift fixture or isolated Simulator lab."""
     if not __debug__ or not pilot:
         raise RuntimeError("The responder requires assertions and a screen session")
@@ -60,6 +60,8 @@ def run(client, *, pilot=True, observe=None, roaming=False):
     if roaming:
         expected.update({"phone.open", "phone.type"})
     assert set(registration["params"]["commands_v2"]) == expected | {"device.health", "device.guide"}
+    if before_ack is not None:
+        return before_ack()
     stream = opening.stream_id
 
     def deliver(frame, replies=0):

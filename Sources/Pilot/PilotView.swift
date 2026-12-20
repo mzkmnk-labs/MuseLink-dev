@@ -156,7 +156,7 @@ struct PilotView: View {
         case .pilotWrongSource: return String(localized: "Muse wasn’t confirmed in front. No screen was shared. Stay in Muse after sending your next request.")
         case .pilotTooLittleTime: return String(localized: "Too little time was left to verify the next action. Try a shorter request.")
         case .pilotFocusLost: return String(localized: "The app left the foreground. The next action was canceled.")
-        case .pilotLeft: return String(localized: "You left the active screen.")
+        case .pilotLeft: return String(localized: "The required screen was no longer active.")
         case .pilotNoMatch: return String(localized: "The label could not be read or matched more than once.")
         case .pilotOCRTimeout: return String(localized: "Text recognition timed out before the next action.")
         case .pilotUnchanged: return String(localized: "No change was detected after the action. MuseMouse stopped without retrying.")

@@ -32,7 +32,7 @@ FINISH = {"--finish-stalled": ["U49", "M44", "U33"], "--finish-dropped": ["U49",
           "--finish-declined": ["U55", "M44", "M33"], "--finish-next": ["U49", "U13"]}
 ROAMING = (*TRANSFER, "--page-cycle", "--recover-tabs", "--path-tabs", "--idle-image", "--roam", "--move",
            *FIELDS, *UNVERIFIED, "--duplicate-field", "--many",
-           "--no-field", "--chat-exit", "--live-stop", "--home", "--roam-secure", "--unstable-screen", "--missing")
+           "--no-field", "--link-exit", "--chat-exit", "--live-stop", "--home", "--roam-secure", "--unstable-screen", "--missing")
 CONTROLS = ("--elements", "--path", "--partial", "--danger")
 WARMABLE = {"--page-cycle", "--roam", "--move", *FIELDS, *UNVERIFIED, "--duplicate-field", "--many", "--roam-secure",
             "--unstable-screen", "--path-tabs", *TRANSFER, *CONTROLS}
@@ -672,6 +672,14 @@ def verify_journal(container, started, mode):
             recent = [item["code"] for item in entries]
             assert all(re.fullmatch(r"[UM][0-9]{2}", code) for code in recent)
             if "U03" in recent and not pending:
+                if mode == "--link-exit":
+                    if recent[-1] == "M30":
+                        time.sleep(.2)
+                        continue
+                    assert recent == ["U03", "U57", "U04", "M30", "U25"]
+                    assert all(set(e) == {"at", "ms", "code"} for e in entries)
+                    print("Verified", mode, *recent, flush=True)
+                    return
                 if mode in FINISH:
                     if recent[-1] != FINISH[mode][-1]:
                         time.sleep(.2)
@@ -957,6 +965,11 @@ def exercise(mode, *, install=True, warm=False, method="coordinates"):
             verify_journal(container, started, mode)
             if mode == "--finish-stalled":
                 assert Mailbox(folder).readline() == b"closed\n"
+            return
+        if mode == "--link-exit":
+            # Leave the host after the registration request, before its acknowledgement.
+            run(Mailbox(folder), roaming=True, before_ack=lambda: sim("launch", HOST + ".board"))
+            verify_journal(container, started, mode)
             return
         if mode in STOPPED:
             run(Mailbox(folder), pilot=True, observe=lambda call: stop_after_first_frame(call, mode))

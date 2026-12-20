@@ -21,6 +21,7 @@ Run commands from the repository root. Read [AGENTS.md](../../../AGENTS.md) and 
 With the dedicated Simulator and SDK environment from the contributor guide, run the scenarios relevant to the change.
 
 ```sh
+bash scripts/test-pilot-loop.sh "$SDK" --link-exit --chat-exit
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --elements --path --path-tabs --partial --danger
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --refresh-field --late-field --pending-field
 bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --opening-field --unstable-screen
