@@ -1,20 +1,20 @@
 ---
 name: Bug report
-about: Report a reproducible problem using synthetic inputs and event codes
+about: Report a reproducible problem with synthetic inputs and fixed error codes
 ---
 
-If the issue may expose credentials or cause unintended control, please use [private reporting](https://github.com/mzkmnk-labs/MuseLink-dev/security/advisories/new).
+For unexpected control or possible data exposure use [private reporting](https://github.com/mzkmnk-labs/MuseLink-dev/security/advisories/new).
 
 ## What happened?
 
-Describe the intended result and the observed result.
+Describe the intended result and what occurred.
 
 ## Reproduction
 
-List the smallest steps using a harmless test case. State whether this was a Simulator fixture, a local example or a supervised Muse session.
+Use a harmless test case. Distinguish simulated developer services, a local CLI run and a supervised physical device. Include the transport, whether the grant changed and only the relevant fixed error codes.
 
 ## Environment
 
-Include the commit or build version, Xcode and iOS versions, and whether the custom Live Activity was built. List only relevant event codes, in order.
+Include the commit, macOS, Xcode and iOS versions as applicable.
 
-Remove timestamps, personal text, device identifiers, screen recordings, tokens, pairing files, signing information and raw logs before posting.
+Remove timestamps, personal text, device identifiers, screenshots, tokens, pairing material and raw logs before posting.

@@ -27,7 +27,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -B scripts/check-public.py
-          shellcheck scripts/*.sh Tests/Setup/*.sh
+          shellcheck scripts/*.sh
           curl --fail --location --silent --show-error --retry 3 --max-time 90 \
             https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
             -o "$RUNNER_TEMP/lint.tar.gz"
@@ -46,36 +46,24 @@ jobs:
           "$RUNNER_TEMP/gitleaks" dir --redact --no-banner .
 
   swift:
-    name: Swift 6 and both iOS products
+    name: Supervised Mac service and simulated developer channels
     needs: audit
     runs-on: xcode-27
-    timeout-minutes: 24
+    timeout-minutes: 16
     steps:
       - name: Require a GitHub-hosted runner
         run: test "$RUNNER_ENVIRONMENT" = github-hosted
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Prepare XcodeGen
+      - name: Check the toolchain
         run: |
           set -euo pipefail
-          xcodebuild -version
           xcodebuild -version | grep -E '^Xcode 27([.]|$)'
-          curl --fail --location --silent --show-error --retry 3 --max-time 90 \
-            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip \
-            -o "$RUNNER_TEMP/xcodegen.zip"
-          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
-          ditto -xk "$RUNNER_TEMP/xcodegen.zip" "$RUNNER_TEMP/tools"
-          echo "$RUNNER_TEMP/tools/xcodegen/bin" >> "$GITHUB_PATH"
-      - name: Test without accounts, Bluetooth or an attached phone
+          swift --version
+      - name: Run offline checks without a paired device
+        run: make test
+      - name: Verify the release CLI in a disposable home
         run: |
-          plutil -lint Sources/Info.plist Runner/Info.plist Live/Info.plist Live/*.lproj/*.strings Resources/*.xcprivacy Runner/*.xcprivacy Resources/*.lproj/*.strings
-          make test
-      - name: Build Simulator app and Runner
-        run: make build
-      - name: Compile unsigned iPhone app and Runner
-        run: make device-build
-      - name: Check the optional build without the Live Activity
-        run: |
-          bash scripts/build.sh simulator --without-activity
-          bash scripts/build.sh device --without-activity
+          make build
+          python3 -B scripts/test-cli.py .build/release/muselink

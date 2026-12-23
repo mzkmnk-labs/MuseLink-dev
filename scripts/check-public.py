@@ -1,21 +1,13 @@
 #!/usr/bin/env python3
 """Review the checkout without printing file contents or matched credentials."""
-import json
 import os
 import re
-import struct
 import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = "Resources/Assets.xcassets/"
-IMAGES = {
-    ASSETS + "AppIcon.appiconset/AppIcon.png": 1024,
-    ASSETS + "SettingsIcon.appiconset/SettingsIcon.png": 1024,
-    ASSETS + "LinkMark.imageset/LinkMark.png": 256,
-}
-SUFFIXES = {".md", ".swift", ".py", ".sh", ".yml", ".plist", ".strings", ".xcprivacy"}
-SPECIAL = {".gitignore", "LICENSE", "NOTICE", "Makefile", "Artwork/Pointer.usda"}
+SUFFIXES = {".md", ".swift", ".py", ".sh", ".yml"}
+SPECIAL = {".gitignore", "LICENSE", "NOTICE", "Makefile"}
 RUNNERS = {"ubuntu-24.04", "xcode-27"}
 EVENTS = {"push", "pull_request"}
 RULES = {
@@ -26,6 +18,7 @@ RULES = {
     "access token": r"\b(?:mgst_|gh[psuro]_|github_pat_|sk-)[\w-]{10,}",
     "credential literal": r'''["'](?:access_token|refresh_token|sdk_token)["']\s*:\s*["'][^"'\n]{15,}["']''',
     "personal device identifier": r"\b[0-9A-F]{8}-[0-9A-F]{16}\b",
+    "bearer literal": r"(?i)bearer[ ]+[a-z0-9_-]{32,}",
     "signing identifier": r"\b(?:DEVELOPMENT_TEAM|TEAM_ID)\s*[:=]\s*[\"']?[A-Z0-9]{10}\b",
     "device log": r"\b\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z [MU]\d\d\b",
     "private network address": r"\b(?:192\.168|10\.\d{1,3}|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d{1,3}\.\d{1,3}\b",
@@ -42,26 +35,9 @@ def files():
                 yield ROOT / os.fsdecode(item)
     else:
         for here, dirs, names in os.walk(ROOT):
-            dirs[:] = [d for d in dirs if d not in {"build", ".git", ".venv", "__pycache__"}
-                       and not d.endswith(".xcodeproj")]
+            dirs[:] = [d for d in dirs if d not in {".build", ".swiftpm", ".git", ".venv", "__pycache__"}]
             for name in names:
                 yield Path(here) / name
-
-
-def check_png(data, size):
-    if not data.startswith(b"\x89PNG\r\n\x1a\n") or len(data) < 32:
-        return False
-    if struct.unpack(">II", data[16:24]) != (size, size):
-        return False
-    cursor = 8
-    while cursor + 12 <= len(data):
-        length, kind = struct.unpack(">I4s", data[cursor:cursor + 8])
-        if kind in {b"tEXt", b"zTXt", b"iTXt", b"eXIf"}:
-            return False
-        cursor += 12 + length
-        if kind == b"IEND":
-            return cursor == len(data)
-    return False
 
 
 def check_links(path, content):
@@ -122,11 +98,7 @@ def check_file(path):
     name = path.relative_to(ROOT).as_posix()
     if path.is_symlink() or not path.is_file() or path.stat().st_size > 2_000_000:
         return ["unexpected file, link, size or deletion"]
-    if name in IMAGES:
-        return [] if check_png(path.read_bytes(), IMAGES[name]) else ["review image dimensions and metadata"]
-    if name not in SPECIAL and path.suffix not in SUFFIXES and not (
-        name.startswith(ASSETS) and path.name == "Contents.json"
-    ):
+    if name not in SPECIAL and path.suffix not in SUFFIXES:
         return ["unreviewed file type"]
     try:
         content = path.read_text(encoding="utf-8")
@@ -142,15 +114,17 @@ def check_file(path):
     return flags
 
 
-def translations(bundle, lang, filename):
-    path = ROOT / bundle / (lang + ".lproj") / filename
-    result = {}
-    for line in path.read_text(encoding="utf-8").splitlines():
-        key, value = (json.loads(text) for text in line.rstrip(";").split(" = ", 1))
-        if key in result or not value:
-            raise ValueError(f"Duplicate or missing {lang} translation")
-        result[key] = sorted(re.findall(r"%(?:lld|@)", value))
-    return result
+def command_examples(path):
+    return re.findall(r"^```sh\n(.*?)^```", path.read_text(encoding="utf-8"), re.DOTALL | re.MULTILINE)
+
+
+def check_guides():
+    for name in ("README", "docs/setup"):
+        english, japanese = (ROOT / (name + suffix) for suffix in (".md", ".ja.md"))
+        if not english.is_file() or not japanese.is_file():
+            raise SystemExit(f"Missing bilingual guide for {name}")
+        if command_examples(english) != command_examples(japanese):
+            raise SystemExit(f"Command examples differ between translations of {name}")
 
 
 def main():
@@ -160,13 +134,10 @@ def main():
         for flag in check_file(path):
             print(f"Check {path.relative_to(ROOT)}: {flag}")
             problems += 1
-    for bundle in ("Resources", "Live"):
-        for file in ("Localizable.strings", "InfoPlist.strings"):
-            if translations(bundle, "en", file) != translations(bundle, "ja", file):
-                raise SystemExit(f"{bundle}/{file} translation keys or format arguments differ")
+    check_guides()
     if problems:
         raise SystemExit(f"Found {problems} public-tree review item(s)")
-    print(f"Checked {len(paths)} source files and both localizations.")
+    print(f"Checked {len(paths)} source files and bilingual command examples.")
 
 
 if __name__ == "__main__":

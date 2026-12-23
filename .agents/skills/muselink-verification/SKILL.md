@@ -1,38 +1,25 @@
 ---
 name: muselink-verification
-description: Choose and run isolated MuseMouse checks after changing registration, transport, screen control, session limits, localization, Live Activities or packaging.
+description: Choose and run isolated MuseLink checks for the Mac service, client transports, device channels, authorization, recovery and packaging.
 ---
 
-# Verify a MuseMouse change
+# Verify a MuseLink change
 
-Run commands from the repository root. Read [AGENTS.md](../../../AGENTS.md) and [CONTRIBUTING.md](../../../CONTRIBUTING.md). Choose the narrowest reproducer first, then run the full available checks. Use only synthetic accounts, local peers and project-dedicated Simulators.
+Work from the repository root. Read [AGENTS.md](../../../AGENTS.md) and [CONTRIBUTING.md](../../../CONTRIBUTING.md). Choose the narrowest reproducer first, then run all available checks. No test requires a paired device, personal token or installed login job.
 
-| Change | Fast check | Additional evidence |
+| Change | Fast check | Evidence |
 | --- | --- | --- |
-| Startup, consent or diagnostics | `bash scripts/test-host.sh` | Verify that app launch alone stays idle and a finished session cannot resume |
-| Tool schema, gesture or masking | `bash scripts/test-pilot.sh` | `bash scripts/test-pilot.sh --simulator` and relevant PilotLab modes |
-| SDK transport or recovery | `bash scripts/test-interop.sh` | `bash scripts/test-sdk.sh "$SDK"` with the documented external SDK checkout |
-| Registration or install checks | `bash Tests/Setup/run.sh` | SDK vectors and the fake installer tests. Never pass a live token |
-| Widget or project generation | `make build` and `make device-build` | Build both SDKs again with `bash scripts/build.sh simulator --without-activity` and `bash scripts/build.sh device --without-activity` |
-| Resources, CI or documentation | `make check` | Check local Markdown links, both locales, workflow labels and checksums |
-
-## After a change to screen control
-
-With the dedicated Simulator and SDK environment from the contributor guide, run the scenarios relevant to the change.
-
-```sh
-bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --elements --path --path-tabs --partial --danger
-bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --roam --move --roam-scroll --roam-pages --many
-bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --page-cycle --pages --row
-bash scripts/test-pilot-loop.sh "$SDK" --alert --secure --no-field --wrong-source --stop
-# On a Simulator that grants only the short background allowance
-bash scripts/test-pilot-loop.sh "$SDK" --delayed-path --budget
-```
-
-The lab substitutes its own chat and target apps. A successful path records one `U10` and `U48` per executed step while only the first and last `U12` are shared. The Japanese tab path checks three screens locally and shares two. Selecting Delete by coordinates, element number or path must always end with `U69` and zero commits. A matched field records `U74`. Inspect failed stage codes before changing tests. Do not relax privacy assertions or extend grants to hide failures.
-
-For an interactive check of the widget, see the `--live-stop` scenario in [PilotLab](../../../CONTRIBUTING.md#pilotlab). This scenario expects `U14` from the displayed Stop button with no input commitments.
+| Device metadata, archives and framing | `swift test --filter ProtocolTests` | Validate synthetic service messages and rejection of malformed inputs |
+| Masking and gesture geometry | `swift test --filter SafetyTests` | Check redacted pixel samples, hidden tree branches and full paths |
+| TLS | `swift test --filter HTTPSTests` | Verify a scoped test certificate and authenticated commands over loopback |
+| Grants, masks, approval and recovery | `swift test --filter SessionTests` | Denied inputs produce zero reports, uncertain outcomes end the grant |
+| MCP, private endpoints and cancellation | `swift test --filter TransportTests` | Check both sides of the address boundary and revocation during an active HTTP request |
+| Full device scenarios | `swift build && swift test --filter ExerciseTests` | Ten synthetic rounds, one grant across the route change, verified effects and exact readback |
+| CLI and login configuration | `make test` | Disposable home, isolated loopback port, daemon restart, token rotation and rendered login job |
+| Documentation and CI | `make check` | Local links, bilingual command examples, shell and workflow checks |
 
 ## Before sending a change
 
-Run `make verify` on macOS, `git diff --check` and `git diff --cached --check`. Review the intended files and scan the publication tree with redaction enabled. Keep build products, logs, secrets, local IDs and external SDK checkouts out of Git. State exactly what passed, failed or could not run. A physical device session always requires separate owner supervision.
+Run `make verify` on macOS, `git diff --check` and `git diff --cached --check`. Review intended paths and scan a clean export of the index with redaction enabled. Keep credentials, personal identifiers, captures, build products and raw responses out of Git and test output.
+
+Separate synthetic measurements from a [supervised device run](../../../docs/setup.md#supervised-ten-round-check). Never connect, pair, install, launch or send input to a real phone as a side effect of routine verification. State which checks ran, their denominators, whether the same grant survived, and what remains unverified.

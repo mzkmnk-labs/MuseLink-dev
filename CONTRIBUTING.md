@@ -1,93 +1,26 @@
-# Contributing to MuseMouse
+# Contributing to MuseLink
 
-Begin with [the architecture](docs/architecture.md) and [AGENTS.md](AGENTS.md). Keep changes small enough to test on a dedicated Simulator or local peer. For a behavior change include an example, the failure it addresses and the verification results. For suspected security issues use [private reporting](SECURITY.md).
+Read the [overview](README.md), [architecture](docs/architecture.md) and [security policy](SECURITY.md). Keep changes focused and use original implementations. Write code and repository documentation in English and maintain matching Japanese user guides. Keep the shell examples identical in both languages.
 
-MuseMouse keeps the original MuseLink bundle IDs, build settings, Runner keys and pairing file location for compatibility. The dedicated Simulator name prefix remains `MuseLink`.
+## Development
 
-## Toolchain
-
-Use a Mac with Xcode 27, Swift 6, Python 3.9 or later, XcodeGen and ShellCheck. Set the active developer directory to the full Xcode installation. The project uses Apple frameworks and generates its Xcode project from YAML. The CI workflow pins the XcodeGen version and download checksum.
+Use macOS 27, Xcode 27 with Swift 6, Python 3, ShellCheck and actionlint. This is a Swift package with no external package dependencies. The Mac executable is the only product.
 
 ```sh
-brew install xcodegen shellcheck
+make check
+make test
+make build
 make verify
 ```
 
-`make verify` audits the public source, runs fast offline tests, builds for the Simulator and compiles the unsigned iPhone products. It verifies the host, widget and Runner packaging. It does not create a Simulator, sign with an Apple account or connect to a physical phone. Generate a project for editing with `make generate`. Save changes in the source files and project specs.
+`make check` reviews the public tree, links, translated shell examples, scripts and CI. It can run on Linux with Python 3, ShellCheck and actionlint. `make test` runs isolated Swift tests and a real CLI subprocess on loopback with a disposable home. `make verify` performs those checks, builds the optimized executable and repeats the CLI checks on the release binary. See [the verification guide](.agents/skills/muselink-verification/SKILL.md) for focused commands.
 
-| Command | Scope |
-| --- | --- |
-| `make check` | Public-tree scan, localization parity, ShellCheck and plist validation |
-| `make test` | Consent, logs, controls, loopback, Swift transport, setup utility and fake installer |
-| `make build` | Simulator products |
-| `make device-build` | Unsigned iPhone products |
-| `bash scripts/build.sh simulator --without-activity` | Simulator products without the widget |
-| `bash scripts/build.sh device --without-activity` | Unsigned iPhone products without the widget |
-| `make icon` | Optional [3D cursor and icon rendering](Artwork/README.md) with Blender and ImageMagick |
+## Evidence
 
-On Linux, run `python3 -B scripts/check-public.py` and `shellcheck scripts/*.sh Tests/Setup/*.sh`. The Swift and packaging checks require Apple's SDKs. Run builds in sequence as they regenerate the same project.
+Keep simulated developer channels in the test target only. Exercise the actual framing, dispatcher and daemon where possible. Test cancellation, missing focus, stale frames, mismatched owners, protected surfaces, readback failures and interrupted input. An unapproved, rejected or stale action must have zero device input commits. An uncertain commit must never be tried again automatically.
 
-## Check the official protocol
+A physical device requires a separate explicit request and owner supervision. Use the [ten-round check](docs/setup.md#supervised-ten-round-check) only on a dedicated phone approved by its owner. Keep test results for the synthetic peer, real USB, real Wi-Fi and CI separate. State the denominator and whether the grant changed. A Simulator cannot establish compatibility with the physical service endpoints.
 
-These optional checks use a separate checkout of the [Muse Gadget SDK](https://github.com/meta/muse-gadget-sdk). Put it and the virtual environment outside this repository. The commands below download dependencies. Subsequent tests work offline. Use Python 3.11 or newer for this environment.
+## Before opening a pull request
 
-```sh
-LAB="$(mktemp -d)"
-export SDK="$LAB/muse-gadget-sdk"
-git clone --filter=blob:none https://github.com/meta/muse-gadget-sdk.git "$SDK"
-git -C "$SDK" checkout --detach cc3091e9c687fe4e5ea440827d4587252b73efd1
-python3 -m venv "$LAB/venv"
-source "$LAB/venv/bin/activate"
-python3 -m pip install cryptography 'websockets>=15'
-bash scripts/test-sdk.sh "$SDK"
-```
-
-The tests load the SDK's published pairing and VM selection vectors. They exercise single-app and multi-app tools, transport frames, startup recovery and post-upgrade behavior with synthetic data over pipes or loopback. No Muse account, Bluetooth session or token is needed.
-
-## Run on a dedicated Simulator
-
-Use `xcrun simctl list runtimes` and `xcrun simctl list devicetypes` to choose an installed iOS 27 runtime and an iPhone. The example uses the newest compatible runtime. Choose a new name starting with `MuseLink` for each worktree. Never reuse another project's Simulator.
-
-```sh
-export MUSELINK_TEST_SIMULATOR="$(xcrun simctl create 'MuseLink Local' com.apple.CoreSimulator.SimDeviceType.iPhone-16)"
-xcrun simctl boot "$MUSELINK_TEST_SIMULATOR"
-xcrun simctl bootstatus "$MUSELINK_TEST_SIMULATOR" -b
-make run
-bash scripts/test-pilot.sh --simulator
-```
-
-`make run` installs both development products and opens the host. A normal launch is idle. The optional Simulator checks exercise real image masking and Vision OCR. Use an iPhone for owner-approved live integration.
-
-### PilotLab
-
-Keep the virtual environment and `SDK` from the protocol checks active. PilotLab builds a Simulator-only host, Runner, board, writer and chat. It substitutes a local SDK peer for the Muse service and limits app selection to these fixtures. A separate Vision process reads returned JPEGs. The tests never require your pairing file or private apps.
-
-```sh
-bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --elements --path --path-tabs --partial --danger
-bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --roam --move --roam-scroll --roam-pages --many
-bash scripts/test-pilot-loop.sh "$SDK" --warm-fixtures --page-cycle --pages --row
-bash scripts/test-pilot-loop.sh "$SDK" --alert --secure --no-field --wrong-source --stop
-# Optional interactive check, run separately on a Dynamic Island Simulator
-bash scripts/test-pilot-loop.sh "$SDK" --live-stop
-xcrun simctl shutdown "$MUSELINK_TEST_SIMULATOR"
-```
-
-The `--path-tabs` case opens a test tab bar and follows two Japanese labels in one call. The `--danger` case starts three sessions to check that a simulated Delete button stays untouched through coordinates, an element number and a path.
-
-The `--page-cycle` case uses a paged SwiftUI view. It checks every image in three round trips, including a pair with an explicit center and distance. A return from XCTest alone does not count as a page change. The `--row` case checks that a swipe reveals a list action and leaves it untouched.
-
-To measure latency, run `bash scripts/test-pilot-loop.sh "$SDK" --delayed-path --budget --tabs --cold-tabs`. Both `--delayed-path` and `--cold-tabs` start a stopped test app and wait 10.5 seconds after receiving its first image. The path checks the intermediate screen locally. The individual taps in `--cold-tabs` wait another 6.5 seconds after receiving the second image. This stress test fails if a slow launch leaves too little time to reach the last tab. Compare it with `--tabs`, which prelaunches the same fixture. Separately, `--budget` requires the short iOS allowance and expects a time-limit reply with no second input.
-
-For a display-only check, open the Lock Screen and expanded Dynamic Island previews in [SessionWidget.swift](Live/SessionWidget.swift). Switch between the working, waiting and expired fixtures in English and Japanese. Check that the shorter countdown and Stop appear while waiting. These previews do not exercise the stop intent or start a session.
-
-Keep the selected Simulator idle during automated scenarios. For the separate `--live-stop` scenario, enable Live Activities and leave the synthetic Board visible. When the terminal asks, expand the Dynamic Island and tap **Stop**. This case expects the short background allowance and the custom Live Activity. It checks for a stop before any input. If iOS grants the system-managed progress display instead, test its cancellation separately.
-
-Warm fixtures prelaunch only test apps to separate cold startup cost from a short background grant. Omit that flag to measure cold launches. The optional `--home` and `--stale` scenarios require the `axe` Simulator CLI. A result with a local peer establishes the tested UI behavior only. It cannot confirm a real Muse request, provisioning, Bluetooth registration or system Live Activity presentation.
-
-## Send a change
-
-- Use synthetic inputs and include a regression test. Keep setup and privacy documentation accurate in both languages.
-- Run the relevant checks from the [verification guide](.agents/skills/muselink-verification/SKILL.md), then `make verify`. Report any checks skipped.
-- Inspect the staged files and run `git diff --cached --check`. Never contribute local credentials, identifiers, logs, screenshots of personal data, generated projects or signing products.
-- Keep CI on standard GitHub-hosted runners with read-only permissions, started only by a push or a pull request. Pin external actions by commit and verify binary checksums. Secrets, signing and owner sessions stay outside CI.
-- Submit code you have the right to distribute under [Apache-2.0](LICENSE). Record applicable third-party notices and the changes made to adapted files.
+Run `make verify`, `git diff --check` and `git diff --cached --check`. Inspect staged paths and scan a clean export of the index with redaction enabled. Keep generated products, account data, identifiers, screenshots, clipboard text, credentials and raw logs out of the repository and reports. Explain remaining risks and skipped checks. Follow [private reporting](SECURITY.md) for security issues.
