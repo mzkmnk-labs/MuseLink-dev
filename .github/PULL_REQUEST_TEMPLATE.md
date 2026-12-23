@@ -1,15 +1,13 @@
 ## Summary
 
-Describe the change, any user-visible impact and what still needs testing.
-
-Related issue: <!-- e.g. Fixes #123, or N/A -->
+Describe the user-visible changes, safety impact and remaining risks.
 
 ## Evidence
 
-List the checks run (for example `make verify`) and any checks skipped. Distinguish local checks, SDK interoperability, a Simulator, unsigned device compilation and a supervised phone session.
+List local checks, synthetic repetitions, physical USB and Wi-Fi results and CI separately. Give counts and state any skipped checks. Do not attach raw responses or screen contents.
 
 ## Review
 
 - [ ] No credentials, device identifiers, private captures or generated products are included.
-- [ ] Every affected input path retains consent, freshness, foreground, time and stop checks.
-- [ ] User-facing changes include matching English and Japanese strings and setup guidance when needed.
+- [ ] Input retains owner consent, freshness, foreground, deadline and stop checks.
+- [ ] English and Japanese setup guides describe any changed commands.

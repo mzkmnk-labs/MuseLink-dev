@@ -1,6 +1,3 @@
-MuseMouse
+MuseLink
 
-Includes code adapted to Swift from the Muse Gadget SDK.
-Copyright (c) Meta Platforms, Inc. and affiliates.
-Licensed under the Apache License, Version 2.0.
-See LICENSE and THIRD_PARTY_NOTICES.md.
+Licensed under the Apache License, Version 2.0. See LICENSE.

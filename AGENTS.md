@@ -1,30 +1,25 @@
-# Working on MuseMouse
+# Working on MuseLink
 
-This file applies to the whole repository. It is written for humans and coding agents. Read [README.md](README.md), the relevant part of [the architecture](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before changing behavior. Use the portable [verification skill](.agents/skills/muselink-verification/SKILL.md) for commands and expected evidence. It is plain Markdown and does not require an agent framework.
+This file applies to the whole repository. Inspect the working tree first and preserve unrelated changes. Read [README.md](README.md), the relevant part of [the architecture](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before changing behavior. Use the portable [verification skill](.agents/skills/muselink-verification/SKILL.md) for commands and evidence.
 
-## Start with the user's path
+## Owner path
 
-The owner opens MusePilot-Runner. After a one-time opt-in, MuseMouse connects and opens Muse. The owner asks Muse to use their phone. Keep the Runner as the only session entry point. Each launch can start at most one session. An ordinary app launch, file import, notification, activity or network request must never start a session.
+The owner pairs one physical iPhone by USB and starts the Mac daemon. Only the local `start` command and fresh Mac owner authentication can grant temporary control. A network request, normal app launch, login, reconnect or daemon restart must never start or extend a grant.
 
-- Use Swift 6, complete concurrency checking, iPhone portrait and the deployment target in `project-core.yml`. XcodeGen owns `MuseMouse.xcodeproj`. Change `project-core.yml` for shared products or `project.yml` for the optional activity.
-- Keep UIKit, ActivityKit and XCTest UI access on the appropriate actor. Keep user interaction responsive. The app, widget and test process have distinct lifetimes.
-- Place protocol-independent rules in `Sources/Shared`. The Runner independently checks every real input. Muse registration, account state and networking belong only to the host. The Mac helper handles one-time registration.
-- Keep the repository, comments and default documentation in English. Maintain the English and Japanese app and widget strings together. Translate user guides as `name.ja.md`. Update linked setup instructions alongside any changed command.
-- Preserve the license and origin notices for included or adapted code. When updating the SDK baseline, verify both registration and transport against the same external checkout, then update notices and reproduction instructions.
+- Use Swift 6 with complete concurrency checks and the deployment target in [Package.swift](Package.swift). The Mac daemon is the only installed product. Keep physical input and blocking service I/O on the device queue.
+- Put protocol-independent checks in `Sources/Shared`. Keep the CLI, owner channel, MCP transports and device drivers separate. Keep simulated peers in tests.
+- Write original code, keep repository comments and default documentation in English, and maintain Japanese user guides as `name.ja.md`. Update setup instructions when commands change. Preserve applicable licenses and notices.
 
 ## Invariants
 
-1. Require an owner-initiated, time-limited session and a fresh frame for every input. No silent relaunch, auto-approval, app enumeration, arbitrary URL handler or persistent control listener.
-2. Check the expected foreground app, cancellation, mask, protected surfaces, recent visual state, action risk and time budget before commitment. An input with unknown outcome must not be replayed. Apply the same checks to coordinates, element numbers and every step in a path.
-3. Keep images, labels, typed text, pairing data, device IDs and raw server responses out of logs, activity content, test output, crash messages and issues. Tests use synthetic fixtures. Never add a service token, profile, pairing export or personal configuration to this repository.
-4. Use documented Apple frameworks and the official Muse Gadget SDK protocol. Preserve service restrictions, TLS validation and destination checks. Do not change system VPN, DNS or proxy settings, request unrelated permissions or keep the phone awake with unrelated background modes.
-5. A widget may stop only the session that created it. Keep the no-widget configuration buildable. Neither a stale stop nor the return to foreground may create a grant.
+1. Require an owner-initiated, time-limited grant bound to one credential and exact app IDs. Never silently relaunch, auto-approve, enumerate apps, accept arbitrary URLs, unlock the phone or proxy arbitrary device services.
+2. Before input, check foreground, cancellation, time, protected surfaces, masks, recent visual state and action risk. Require a fresh frame for every interaction with an active target. Apply the same checks to coordinates, element numbers and the entire gesture. Never replay a possibly committed action.
+3. Keep images, labels, typed text, pairing material, device IDs, credentials and raw responses out of logs, tests, errors and issues. Use synthetic fixtures. Never commit local configuration, token files or pairing exports.
+4. Use the platform's developer tools and isolate version-sensitive protocols behind checked boundaries. Preserve TLS, destination validation and macOS trust checks. Do not change VPN, DNS, proxy settings or unrelated permissions.
+5. Only local owner authentication can approve an individual sensitive operation. Both MCP transports must share policy. Revocation, cancellation and expiry must work during approval.
 
-## Safe verification
+## Verification
 
-- Inspect the working tree first. Keep unrelated local changes intact.
-- Use `make verify` on a Mac with Xcode 27, XcodeGen, Python 3 and ShellCheck. Linux can run `python3 -B scripts/check-public.py` and ShellCheck. Report skipped checks explicitly.
-- For a Simulator, select only a dedicated, booted device whose name begins with `MuseLink`. Pass its ID in `MUSELINK_TEST_SIMULATOR`. Never erase or reuse unrelated devices. Shut down the Simulator you started when finished.
-- Routine tests must run without credentials. Keep CI on GitHub-hosted runners, read-only permissions, SHA-pinned actions, verified downloads and finite timeouts. Never put signing, Bluetooth, private machines, user accounts or physical devices into a pull request workflow.
-- Physical signing, installation and live registration require an explicit owner request and intended device. Do not ask anyone to paste a token into chat. Leave the actual consent and supervised phone session to the owner.
-- Report local checks, SDK interoperability, Simulator behavior, unsigned device compilation, signed device behavior and CI separately. A simulated peer cannot validate the live service.
+Run `make verify` on macOS. Linux can run `make check` with its documented tools. Keep CI on GitHub-hosted runners, with read-only permissions, pinned actions, verified downloads and finite timeouts. Keep accounts, signing, private machines and physical devices out of pull request workflows.
+
+Real pairing, service installation and live input require an explicit owner request and intended device. Never request credentials or device identifiers in chat. Leave device trust, unlock and owner authentication to the owner. Report local checks, simulated peers, physical USB, Wi-Fi and CI separately. State skipped checks and never treat synthetic counts as hardware results.

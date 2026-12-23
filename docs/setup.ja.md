@@ -1,105 +1,133 @@
-# iPhoneでMuseMouseを使う
+# セットアップと使い方
 
-[English](setup.md) · [プロジェクト概要](../README.md)
+[English](setup.md) · [概要](../README.ja.md) · [安全設計と構成](architecture.md)
 
-自分で管理し、操作を見守れる開発用iPhoneで試してください。Macで2つのアプリをインストールし、Museに初回登録します。登録後はMacを切り離し、iPhoneの **MuseMouse**（Runner）を開いて始められます。署名の更新、アプリの更新、再登録にはMacが必要になることがあります。
+検証データだけが入った専用の iPhone を使い、ロックを解除して手元に置きます。許可したアプリの画面はクライアントに渡り、利用するサービスに送信される可能性があります。パスワード、決済情報、私的なメッセージを入力しないでください。
 
-**始める前に**、個人情報が見える画面を閉じ、通知プレビューを隠し、使うアプリの初回案内を済ませてください。Museが開いたアプリの画像には、入力した文字や通知が写る場合があります。Museは操作ごとに確認を求めずに入力することがあります。止めるにはホーム画面に戻ります。すでに実行したタップやスワイプ、送信は取り消せません。
+## Mac の準備
 
-## 1. MacとiPhoneを準備する
-
-- iPhoneはiOS 27以降を使用します。MacにそのiOSに対応するXcode 27、[XcodeGen](https://github.com/yonaskolb/XcodeGen)、Python 3.9以降を用意し、コマンドラインツールの参照先にXcode本体を選びます。
-- ロックを解除したiPhoneをXcodeに接続し、自分のMacへの信頼を許可します。[Appleのデベロッパモードの説明](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)を読んでから有効にし、Xcodeで端末の準備が終わるまで待ちます。デベロッパモードは端末のセキュリティ設定に影響します。
-- iPhoneのMuseにログインし、インターネット接続と本人の[Muse Gadget SDKトークン](https://gadgets.muse.ai/settings/sdk-tokens)を用意します。[SDK利用規約](https://gadgets.muse.ai/sdk-terms)も確認してください。
-
-リポジトリのルートでオフライン検証を行い、Xcodeプロジェクトを作成します。オフライン検証ではシミュレータの起動、実機への接続、Bluetoothでの登録、アプリへの署名は行いません。
+macOS 27、Xcode 27、Swift 6 を使います。Xcode を一度開いて追加コンポーネントの導入を完了します。Touch ID やログインパスワードなど、Mac で本人認証ができる状態にしてください。通常のユーザーで GUI にログインして使用します。root では実行しないでください。
 
 ```sh
-bash Tests/Setup/run.sh
-xcodegen generate --spec project.yml
-open MuseMouse.xcodeproj
+make build
+export PATH="$PWD/.build/release:$PATH"
 ```
 
-## 2. 開発署名を準備する
+以下では現在のシェルから `muselink` を実行できることを前提にします。別の場所から起動するクライアントには実行ファイルの絶対パスを指定します。デーモンと CLI は `~/.muselink` を共有します。自分の所有するディレクトリを権限 `0700` で使用し、認証情報ファイルは権限 `0600` にします。
 
-XcodeでApple Accountにサインインします。**Personal Team** では私物の端末向けの開発署名を無料で利用でき、定期的な再署名が必要です。有料チームの場合は対象端末と下記の各バンドルIDに対する署名権限を確認します。どちらも単独のUIテスト用Runnerを署名できるかは、実際のXcode環境で確認してください。[Appleのアカウントの説明](https://developer.apple.com/help/account/basics/about-your-developer-account)と[実機での準備手順](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices)も参照してください。
+## iPhone をペアリングする
 
-標準構成では、MuseMouse Settingsに **MuseProgress** という拡張機能が組み込まれます。ライブアクティビティに「動作中」または「待機中」、残り時間と「停止」ボタンが表示されます。表示上の残り時間がなくなると「時間切れ」になります。前のセッションが中断された場合は、次に開始したときに結果を確認するよう案内します。自動では再開しません。インストールするアプリは2つです。
-
-| ターゲット | 対象のiPhone用に開発プロファイルを準備するID |
-| --- | --- |
-| MuseMouse（MuseMouse Settings） | `<基本ID>` |
-| MuseProgress | `<基本ID>.progress` |
-| MusePilot（MuseMouse） | Runnerの `<基本ID>.pilot.xctrunner`（テストバンドル `<基本ID>.pilot` を内包） |
-
-1. 自分で管理できる逆ドメイン形式の固有のバンドルIDを決めます。生成したプロジェクトの「Build Settings」で全構成の `MUSELINK_BUNDLE_ID` に指定します。既定値の `dev.muselink.ios` は開発用です。更新時も同じIDとチームを使います。
-2. 各ターゲットの「Signing & Capabilities」で同じチームを選びます。Xcodeでプロファイルを作成・更新する場合は自動署名を有効にします。
-3. 実機のiPhoneを実行先に選び、MuseMouseは **Product → Build**、MusePilotは **Product → Build For → Testing** を実行します。署名エラーが出た場合は先にXcode上で解決してください。ローカルの設定を共有する必要はありません。プロジェクトを再生成すると、生成したプロジェクト内の変更は置き換わります。
-
-**MuseProgressのプロファイルを用意できない場合** はプロジェクトを閉じ、`xcodegen generate --spec project-core.yml` を実行します。`MuseMouse.xcodeproj` を開き直し、MuseMouseとMusePilotだけを対象に上記の署名手順を繰り返します。この構成では独自のライブアクティビティを省きます。アプリ内の操作方法は同じで、iOSがバックグラウンドタスクを実行する際のシステム標準の進捗表示も利用できます。
-
-## 3. 両方のアプリをインストールする
-
-Xcodeの「Devices and Simulators」でiPhoneの識別子全体を確認します。チームIDはビルド設定 `DEVELOPMENT_TEAM` に反映された10文字の値です。以下をまとめて実行し、順にiPhoneの識別子、チームID、基本のバンドルIDを入力します。ここではSDKトークンを入力しません。
-
-**MuseProgressを省いた構成を使う場合** は、下のコマンドの `--install` の直後に `--without-activity` を追加してください。この構成で更新するたびに同じオプションを指定します。
+1. 対象の iOS 27 搭載 iPhone だけを USB で接続します。ロックを解除し、「信頼」を選択します。必要なら [Device Hub](https://developer.apple.com/documentation/xcode/managing-your-simulated-and-physical-devices-in-device-hub) でペアリングを完了します。
+2. `muselink pair` で有線接続を確認します。必要な場合はペアリングを要求し、選んだ CoreDevice 識別子のハッシュだけを保存します。ペアリング情報は macOS が管理します。対象を変更する場合は、セッションを止めてから再度ペアリングします。
+3. iPhone の「設定」→「プライバシーとセキュリティ」で[デベロッパモード](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)を有効にします。再起動と確認を済ませ、手動でロックを解除して縦向きにします。
+4. 診断コマンドで開発ツール、デーモン、Mac の本人認証、有線接続台数、対象端末の接続経路、ロック状態を確認します。端末 ID は出力しません。ここではデーモンが未起動でも構いません。アクセシビリティと HID はセッション承認後に初めて接続します。
 
 ```sh
-(
-  printf 'iPhone identifier > '
-  read -r DEVICE_ID
-  printf 'Apple development team ID > '
-  read -r TEAM_ID
-  printf 'Base bundle ID > '
-  read -r BUNDLE_ID
-  bash scripts/install-device.sh --install --device "$DEVICE_ID" \
-    --team "$TEAM_ID" --bundle-id "$BUNDLE_ID"
-)
+muselink pair
+muselink doctor
 ```
 
-インストーラはプロジェクトを再生成し、Macにある開発署名で両方をビルドします。両アプリと、標準構成ではMuseProgressについても、署名、バンドルID、プロファイルを確認します。その後、指定したiPhoneに **MuseMouse Settings** と **MuseMouse** を順にインストールまたは更新します。端末名による自動選択、Appleへのプロファイル更新要求、アプリの起動は行いません。`I14` が2回出たことを確認してください。片方だけ成功した場合はエラーを解消し、両方をそろえてから試してください。
+Wi-Fi を使う場合は Mac と iPhone を同じ信頼できる IPv6 対応 Wi-Fi に接続し、ケーブルを外しても Device Hub に表示されることを確認します。ネットワーク探索とペアリング済みの接続は macOS が管理し、MuseLink は選択済みの端末だけに再接続します。後述の HTTP 待受設定は、Mac と iPhone の接続経路とは独立しています。
 
-### どちらのアプリを開くか
+## デーモンを1つ起動する
 
-| 目的 | ビルドで指定した表示名とアイコン | 旧表示名とビルド製品 |
+次のいずれかを選びます。フォアグラウンドで使う場合はプロセスを起動したまま、別のターミナルで所有者用コマンドを実行します。標準では同じユーザーだけが接続できる Unix ソケットを開きます。
+
+```sh
+muselink daemon
+```
+
+ログイン時に常駐させる場合は、フォアグラウンドで動かしているデーモンを終了し、リポジトリのルートで次を実行します。リリース版の実行ファイルをコピーし、ユーザー単位のログインジョブを登録します。再インストールするとジョブが置き換わり、操作中のセッションも終了します。プロセスの再起動時に操作権限は引き継ぎません。
+
+```sh
+bash scripts/service.sh install
+export PATH="$HOME/.muselink/bin:$PATH"
+muselink doctor
+```
+
+`render` は登録を行わず、設定ファイルの内容だけを表示します。`bash scripts/service.sh remove` で常駐を解除し、導入した実行ファイルを削除できます。対象端末の設定、トークンの登録情報とファイル、監査記録は残ります。削除前にトークンを失効させてください。
+
+## 操作の許可と停止
+
+個人情報を含まない名前を付けてトークンを発行します。出力先には新しいファイルを指定します。サーバー側にはハッシュだけを保存します。クライアントごとに専用のトークンを使い、安全な認証情報管理機能で渡します。
+
+```sh
+muselink token issue desk --out "$HOME/.muselink/desk.token"
+muselink token list
+muselink start desk --allow com.apple.calculator,com.apple.mobiletimer,com.apple.Maps --seconds 600
+```
+
+Mac の認証画面で名前、アプリ、時間を確認し、自分が要求した場合だけ承認します。セッションは10〜1800秒、既定は600秒です。1つのトークンと、完全一致する最大12個のバンドル ID に限定されます。同時に有効なセッションは1つです。開始は Mac のローカルコマンドからのみ可能です。MCP の接続やアプリの起動で操作権限は付与されません。
+
+承認する前に iPhone のアプリと操作位置を確認します。予期しない要求、画面変更、画面を隠すよう求められた場合は停止してください。すぐに止めるにはローカルで停止コマンドを実行するか、iPhone をロックします。トークンを失効させると、そのトークンの接続、承認待ち、セッションが終了します。保存済みのトークンファイルは別途削除します。
+
+```sh
+muselink stop
+muselink token revoke desk
+```
+
+## MCP の接続
+
+**stdio** ではビルドまたはインストールした `muselink` の絶対パスをクライアントに設定します。引数は `stdio`、`--token-file`、トークンファイルの絶対パスを別々に渡します。クライアントの設定欄ではシェルによる展開を前提にしないでください。ファイル指定がない場合に限り、安全に設定した環境変数 `MUSELINK_TOKEN` も使えます。トークン本体を引数、URL、チャットに書かないでください。
+
+```sh
+muselink stdio --token-file "$HOME/.muselink/desk.token"
+```
+
+**Streamable HTTP** を使う場合はデーモンの起動コマンドを次のいずれかに置き換えます。常駐登録の場合も `install` の後に同じオプションを指定できます。既定のポートは 8765 です。
+
+```sh
+muselink daemon --http 127.0.0.1 --port 8765
+```
+
+クライアントの接続先は `http://127.0.0.1:8765/mcp` です。毎回 Authorization ヘッダーで Bearer トークンを送ります。HTTP/1.1 の JSON POST に Content-Length、ポートまで一致する Host を指定し、ブラウザーの Origin やプロキシの転送ヘッダーを含めないでください。要求ごとに JSON 応答を1つ、通知には 202 を返します。GET ストリーミングは無効です。2025-11-25 までの MCP 初期化方式と 2026-07-28 のリクエスト単位のメタデータに対応しています。
+
+**プライベート LAN** では Mac に割り当てられた RFC 1918 の IPv4 または IPv6 ULA を直接指定します。秘密鍵と、その IP アドレスに有効でクライアントが信頼する証明書を含むサーバー用識別情報を、所有者のキーチェーンに一意の名前で登録します。ラベルを指定して HTTPS で接続します。証明書検証は無効化しないでください。次の変数には手元の設定を使います。
+
+```sh
+muselink daemon --http "$LAN_IP" --port 8765 --identity "$IDENTITY_LABEL"
+```
+
+待受アドレスと接続元の両方を確認します。平文を許可するのはループバックのみです。ワイルドカード、ホスト名、公開アドレス、リンクローカル、共有アドレス空間は使えません。ポート転送、トンネル、リバースプロキシで外部に公開しないでください。
+
+## ツールの使い方
+
+`device_status` で接続経路、残り時間、セッションを確認します。最初に `launch_app` を実行します。画面取得に成功すると、マスク済み JPEG と構造化データが返ります。`app`、`frame`、画面寸法、`can_type`、`elements` が含まれます。ツリーは配列で表し、各要素には1から始まる `element`、親を示す `parent`、左上を原点とするポイント単位の中心座標があります。`parent` が null の場合は表示範囲のルートです。要素番号はそのフレーム内でのみ有効です。
+
+| ツール | 引数 | 動作 |
 | --- | --- | --- |
-| セッションを始める | **MuseMouse**・カーソル | MusePilot-Runner・`MusePilot-Runner.app` |
-| 登録・自動開始の設定・履歴の確認 | **MuseMouse Settings**・歯車とカーソル | MuseMouse・`MuseMouse.app` |
+| `device_status` | なし | 接続可否と `usb`、`wifi`、`offline` を返す |
+| `launch_app` | `app`、2回目以降は `frame` も必要 | 許可されたバンドル ID のアプリを起動 |
+| `screen` | なし | 対象アプリの最新画面を取得 |
+| `tap_element` | `frame`、`element` | 位置を再確認して中心をタップ |
+| `tap` | `frame`、`x`、`y` | 安全確認後に指定座標をタップ |
+| `swipe` | `frame`、`x`、`y`、`to_x`、`to_y`、任意で `duration_ms` | 100〜1200ミリ秒の直線スワイプを要求 |
+| `type_text` | `frame`、`text` | フォーカスのある通常入力欄を置き換えて読み戻す |
+| `wait` | `milliseconds` | 1〜10000ミリ秒待って新しい画面を取得 |
 
-更新後は、起動前に両方を確認してください。今回のビルドではカーソルを起動用のRunnerに割り当てています。ホーム画面での実際の表示名とアイコンは開発署名した実機での確認が必要です。Runnerの名前には `-Runner` などが付く場合があります。見分けにくい場合は、タップする前にAppライブラリで名前を確認してください。
+最新の `frame` は40秒以内に1度だけ入力に使えます。通信経路が変わったら接続可能になるまで待って `screen` で再取得します。`stale` のときは新しい画面を見て判断してください。成否が不明な操作を繰り返してはいけません。
 
-ホーム画面に起動用のアイコンだけを残すには、**MuseMouse Settings** を長押しし、「Appを削除」→「ホーム画面から取り除く」を選びます。両方のアプリをインストールしたままにしてください。設定を変えるときはホーム画面の最後のページからさらに左にスワイプし、Appライブラリで **MuseMouse Settings** を検索します。このアプリを開いても、登録ファイルを読み込んでも、セッションは始まりません。
+マップでは `com.apple.Maps` を起動し、表示された検索欄の要素番号をタップして `can_type` を確認します。必要ならフォーカスを待ちます。`type_text` に `東京駅` を渡します。**iPhone のクリップボードが上書きされます。** 入力欄を全選択し、256文字かつ UTF-8 で1024バイト以内の1行を貼り付けます。他のアプリや同期先のクリップボードから参照される可能性があります。改行キーは送りません。`verification` が `matched` であることを確認します。`different` または `unavailable` の場合は `isError` が立ちます。すでに入力された可能性があるため、欄を直接確認してください。貼り付け許可の確認が出た場合は所有者が対応します。
 
-## 4. 初回だけMuseに登録する
+## 立ち会いでの10回試験
 
-1. Macでほかの人から見えないターミナルを開き、`bash scripts/muse-pair.sh` を実行します。入力が非表示になるプロンプトで本人のSDKトークンを貼り付け、Returnを押します。コマンド、チャット、Issueにトークンを貼らないでください。リポジトリの外で安全に管理しているファイルがある場合は、`TOKEN_FILE` に絶対パスを設定して `bash scripts/muse-pair.sh --token-file "$TOKEN_FILE"` も使えます。自分が所有し、自分だけが読める権限（例 `0600`）で管理したファイルを使用します。シンボリックリンクや複数のハードリンクのあるファイルは使えません。
-2. 今回の登録でBluetoothの許可を求められたら許可し、`READY` を待ちます。iPhoneのMuseで「設定 → デバイス → デベロッパーモード」からコミュニティ機器を許可します。「デバイスを追加 → MG-mac」を選んだら、すぐMacを見てください。
-3. `P02` が出たら、**今、自分のiPhoneでMG-macを選んだ場合だけ**、90秒以内に「Allow connection」を押すかターミナルでReturnを押します。承認すると、接続先の端末にSDKトークンが送信されます。心当たりのない場合はControl-Cで中止します。
-4. iPhoneにWi-Fiスキャンの画面が出ても、先にMacで承認します。`P09` の後もスキャンエラーが残る場合は「もう一度試す」を押し、「Use current connection」を選びます。パスワードは空欄のままです。この項目は現在の接続を使うための選択肢です。MuseMouseはWi-Fiの探索や既存VPNの設定変更を行いません。
-5. `P00` が出たら、Finderの「移動 → フォルダへ移動」で `~/Library/Application Support/MuseLink` を開きます。転送用フォルダには引き続き旧アプリ名を使います。`muse-pairing.json` を自分のiPhoneへのAirDropなどで安全に転送し、「ファイル」の「このiPhone内」に保存します。認証情報を含むため、クラウド、共有フォルダ、リポジトリ、問い合わせには載せないでください。
-6. **MuseMouse Settings** で「登録ファイルを読み込む」を選び、JSONファイルを指定します。許可する内容を確認し、次回の起動から許可する場合は「自動開始を有効にする」、オフのままにする場合は「今はしない」を選びます。登録ファイルを入れ替えた場合は、改めて同意が必要です。登録に成功したらMacとiPhoneの両方から転送用ファイルを削除し、ゴミ箱と「最近削除した項目」からも取り除きます。
+上記3アプリを許可した新しいセッションと非公開のトークンファイルを使います。計算機の表示をクリアし、マップの検索欄が使える状態にしてください。初回説明や権限の確認は事前に所有者が済ませます。時間が必要なら `--seconds 1800` で開始します。端末のロックに注意し、接続の切り替えを試す場合は USB から始めます。
 
-## 5. 操作を依頼する
+```sh
+python3 -B scripts/exercise.py --binary "$(command -v muselink)" --token-file "$HOME/.muselink/desk.token" --handoff
+```
 
-**MuseMouse Settings** の「設定 → MuseMouseで自動開始」でオン・オフを切り替えます。オフの間は **MuseMouse** を開いても設定方法が表示されるだけです。オンにしたときや、通知を受け取ったとき、アプリに戻ったときに、セッションが始まったり延長されたりすることはありません。
+5周目の後に案内が出たらケーブルを抜いて Return を押します。単一経路で試す場合は `--handoff` を外します。計算機の表示変化、時計の選択タブ、マップのフォーカスと、最後が `東京駅` になる2回の読み戻しを確認します。要素タップと座標タップを交互に使い、各工程を10回中の成功数で集計します。同じセッションで9周以上の完走が合格条件です。各工程の回数と Wi-Fi 継続の成否を記録してください。セッションの変更、入力結果不明、経路切り替え失敗時は中止します。出力は進捗と集計のみです。スクリプトはセッションを開始・延長しません。
 
-自動開始に同意した後、**MuseMouseを開くと、その1回のセッションに限り画面共有と操作を許可します**。ローカルネットワークの許可を求められたら、このiPhoneのアプリ間の接続であることを確認して許可します。停止や中断の後は、操作結果を確認してから改めて **MuseMouse** を開きます。
+## トラブルシューティング
 
-iPhoneを縦向きに保ってください。MuseMouse Settingsが一瞬表示された後、Museが開きます。スマホを操作してほしいこと、アプリ名、どこで止めるかを短く伝え、ほかのアプリに切り替えずに見守ります。
-
-ホーム画面に戻ると停止します。MuseMouse Settingsやライブアクティビティの「停止」、iOSの進捗表示のキャンセルでも止められます。最長3分で、セッション全体の操作回数に上限はありません。支払い・削除・Walletなどと認識すると、本人の確認に委ねて終了します。見落としはあり得るため、必ず見守ってください。入力した文字は画面画像に写ることがあります。iOSがバックグラウンド処理を早く終了することがあるため、依頼は短くし、結果はご自身で確認してください。
-
-## 困ったとき
-
-| 表示 | 確認すること |
+| 結果 | 対処 |
 | --- | --- |
-| `I04` / `I06` | 手順2の各ターゲットの開発プロファイル、チーム、バンドルID、対象端末をXcodeで確認します。MuseProgressだけ用意できない場合は、上記の `project-core.yml` と `--without-activity` を使う手順を試してください。 |
-| `I12` | インストールの完了を確認できていません。再試行前にiPhoneのロックを解除して確認してください。 |
-| `P04` | 転送フォルダを確認します。既存の登録ファイルは上書きされません。 |
-| `P07` / `P12` | 承認の時間切れまたはBluetoothの切断です。ツールが終了していれば再実行し、MG-macを選び直してMacを確認します。 |
-| `P03` | アカウントを確認できず、登録ファイルが作成されませんでした。Museのログイン状態と接続を確認します。 |
-| `U28` | 入力後の画面に変化を検出できませんでした。一覧での横スワイプは、画面が同じに見えても項目を操作している場合があります。同じ操作を繰り返す前に、今のページと対象の項目を確認してください。 |
-| `U51` または `U65` / `M42` | 残り時間の不足、またはiOSによるバックグラウンド処理の終了です。途中まで操作済みの場合があるので、まずアプリの状態を確認してください。新たに依頼する場合は残りの手順だけを伝えます。同じアプリ内のタブ移動は、順番に名前を指定すると1回の呼び出しにまとめられます。 |
-| Museが開かない、最初の画面で止まる | 先にMuseで依頼を下書きして、MuseMouseを開き直します。Museが開いたらすぐ送信します。MuseMouse Settingsの「履歴 → 直近のログをコピー」で経過を確認できます。 |
-
-各コードの意味は[診断ガイド](architecture.md#useful-diagnostic-codes)で確認できます。不具合の報告には必要なイベントコードとバージョンだけを記載してください。識別子、時刻、個人情報が写った画面、登録ファイル、Xcodeの生ログは公開しないでください。MuseMouse Settingsの「設定 → 登録を解除」で端末内の登録を消せます。Muse側のガジェット登録はMuseのデバイス設定から削除します。トークンが漏れた場合は[SDKトークンの管理ページ](https://gadgets.muse.ai/settings/sdk-tokens)で失効させてください。
+| `developer_tools_unavailable`、初期設定の警告 | Xcode の追加コンポーネントを導入し、[コマンドラインツール](https://developer.apple.com/documentation/xcode/interacting-with-devices-using-the-command-line)を確認します。 |
+| `pairing_required`、`connect_one_usb_iphone` | 対象の iPhone だけを USB で接続し、信頼操作の後に `pair` を実行します。 |
+| `locked`、`lock_unknown`、`owner_required` | 手動でロックを解除し、Mac の本人認証を確認します。準備ができてから開始し直します。 |
+| `disconnected` | Device Hub を確認します。期限内なら同じセッションで再接続できます。復帰後は画面を再取得します。 |
+| `service_unavailable`、`protocol_mismatch`、`accessibility`、`hid` | デベロッパモード、開発者コンポーネント、OS のバージョンを確認します。サービスが使用不可または非互換の場合は入力を停止します。 |
+| `foreground`、`protected_screen`、`outcome_unknown` | セッションが終了します。端末の状態を確認し、直前の操作を繰り返さないでください。 |
+| `unauthorized`、`session_required` | トークン名、期限、Mac での承認を確認します。失効済みトークンは再利用できません。 |
+| `tls_identity`、`network` | IP アドレス、識別情報のラベル、秘密鍵へのアクセス、ポートを確認します。 |

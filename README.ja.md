@@ -1,39 +1,48 @@
-<img src="Resources/Assets.xcassets/LinkMark.imageset/LinkMark.png" width="84" alt="">
+# MuseLink
 
-# MuseMouse
+[English](README.md) · [セットアップと使い方](docs/setup.ja.md) · [安全設計と構成](docs/architecture.md) · [コントリビューション](CONTRIBUTING.md)
 
-[English](README.md) · [初回セットアップ](docs/setup.ja.md) · [仕組み](docs/architecture.md) · [開発に参加する](CONTRIBUTING.md)
+MuseLink は Mac 上で動作し、所有者が立ち会っている間だけ、MCP クライアントからペアリング済みの iPhone 1台を操作できます。Mac の開発者サービスを USB または Wi-Fi で使います。iPhone へのアプリ導入、署名、クラウド中継は不要です。
 
-自分のiPhoneを目の前でMuseに操作してもらうための、開発者向けプレビューです。初回設定を済ませたら **MuseMouse（Runner）を開き、Museに依頼** します。Museが画面を確認して次の操作を選び、実際のアプリが切り替わります。
+**実機対応は検証中です。** 対象は macOS 27、Xcode 27、縦向きの iOS 27 搭載 iPhone です。アクセシビリティと HID の通信形式は OS のバージョンによって変わる可能性があります。自動試験には開発者サービスの模擬端末を使います。実機での動作と、ケーブルを物理的に外した後の継続性は、所有者が立ち会って確認する必要があります。
 
-初回登録、開発署名、更新にはMacを使います。普段の操作中に必要なのはインターネットに接続したiPhoneだけです。外付け機器、Macの常時接続、ショートカット、既存のVPNの設定変更は不要です。公開するのはソースコードのみです。
+## 最初のセッション
 
-## 試し方
+Xcode の初期設定を終え、検証専用の iPhone を1台だけ USB で接続し、ロックを解除して信頼操作を行います。[ペアリング手順](docs/setup.ja.md#iphone-をペアリングする)に沿ってデベロッパモードを有効にします。
 
-1. 自分で操作を見守れるiOS 27以降のiPhoneと、Xcode 27、XcodeGenを用意します。
-2. [セットアップ手順](docs/setup.ja.md)に従い、MuseMouseとMuseMouse Settingsを開発署名してインストールします。
-3. 自分のSDKトークンでMuseに登録し、登録ファイルを **MuseMouse Settings** に読み込みます。**自動開始を有効にする** を選び、転送用のファイルはMacとiPhoneの両方から削除します。
-4. **MuseMouse** を開くと、その回の画面共有と操作が許可されます。MuseMouse Settingsが一瞬表示され、Museが開いたらすぐに依頼を送ります。停止するにはホーム画面へ戻るか、表示中の停止ボタンを押します。
+```sh
+make build
+export PATH="$PWD/.build/release:$PATH"
+muselink pair
+muselink doctor
+muselink daemon
+```
 
-MuseMouse Settingsを開く、ファイルを読み込む、通知を受け取る、アプリに戻るといった操作でセッションが始まったり延長されたりすることはありません。「設定 → MuseMouseで自動開始」をオフにすると、起動用アイコンを開いても操作は始まりません。進捗ウィジェットを署名できない場合は、ウィジェットを省く構成も選べます。
+このターミナルは起動したままにします。同じリポジトリで別のターミナルを開き、非公開のトークンファイルを作成して、操作を許可するアプリを指定します。Mac 上で本人認証を行います。
 
-## できること
+```sh
+export PATH="$PWD/.build/release:$PATH"
+muselink token issue desk --out "$HOME/.muselink/desk.token"
+muselink start desk --allow com.apple.calculator,com.apple.mobiletimer,com.apple.Maps --seconds 600
+```
 
-- 対応アプリの起動と切り替え。インストール済みの他社製アプリも、正確なバンドルIDが分かれば指定できます。アプリ一覧の取得は行いません。
-- マスク処理後の画面と番号付きの操作候補を使ったタップ、上下左右のスワイプ、通常の入力欄への1行入力と結果の照合。
-- 同じアプリ内で、名前を指定した最大20手順を1回の依頼で実行。途中の画面は端末内で確認し、最後の画面をMuseに返します。
-- 利用できる場合はライブアクティビティまたはiOSの標準表示で、「動作中」「待機中」「時間切れ」の状態と残り時間の目安を確認できます。
+MCP クライアントから `muselink stdio --token-file` にトークンファイルの絶対パスを渡します。[使い方](docs/setup.ja.md)では、ログイン時の常駐、プライベート HTTP、MCP の引数、10回の実機試験を説明しています。最初の操作は `launch_app` です。応答にマスク済み画像、要素ツリー、次の操作に使うフレーム ID が含まれます。
 
-**セッション全体の操作回数に上限はありません。** 時間は最長3分で、iOSが早く終了させることがあります。想定外のアプリ切り替え、画面の変化、警告、保護された入力欄などで止まることがあります。すべてのアプリや画面での動作は保証されません。
+**ロックを解除した iPhone から離れないでください。** 送信、支払い、削除、スワイプ、用途不明の操作ごとに Mac での追加認証が必要です。文字入力は iPhone のクリップボードと選択中の入力欄を置き換えます。接続したクライアントには画面の情報が見えるため、検証専用データを使ってください。
 
-## 画面を共有する前に
+```sh
+muselink stop
+muselink token revoke desk
+```
 
-画面上の個人情報や通知、入力した文字がMuseに送られることがあります。機密情報を閉じ、通知プレビューを隠してから、検証用の端末で試してください。入力の照合結果には文字列を含めませんが、画面画像には写り得ます。
+トークンだけでセッションは始まりません。操作終了後もデーモンは常駐できます。信頼範囲と非公開の報告方法は[セキュリティ方針](SECURITY.md)に記載しています。
 
-支払い・削除・Walletなどと認識した操作ではセッションを終了します。確認後に続ける場合は本人が対象アプリで行います。ラベルの表現や画面構成によっては検出漏れや誤検出があります。必ず操作を見守ってください。停止しても実行済みの操作は取り消せません。
+## オフライン検証
 
-## ライセンスとサービス
+```sh
+make verify
+```
 
-MuseMouseは独立したプロジェクトです。通信は[公式Muse Gadget SDK](https://github.com/meta/muse-gadget-sdk)を基にSwiftで実装し、画面操作にはAppleのXCTestを使います。MetaやAppleによる公式アプリではありません。
+Mac の実行ファイルをビルドして、CLI、両 MCP 接続方式、承認、模擬端末、接続復旧を確認します。利用者のトークン、ペアリング、実機は不要です。[検証ガイド](.agents/skills/muselink-verification/SKILL.md)で対象範囲を確認できます。
 
-ソースコードは[Apache-2.0](LICENSE)で公開しています。[NOTICE](NOTICE)と[第三者の権利表示](THIRD_PARTY_NOTICES.md)もご覧ください。Museの利用には別途[SDKトークンの利用条件](https://gadgets.muse.ai/sdk-terms)が適用されます。個人の非商用の検証に自分のアカウントを使い、トークンは公開・配布しないでください。
+[Apache License 2.0](LICENSE) に基づきます。

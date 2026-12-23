@@ -40,3 +40,7 @@ __pycache__/
 *token*.txt
 *.secret
 *.sqlite*
+*.token
+*.ndjson
+.muselink/
+control.sock
