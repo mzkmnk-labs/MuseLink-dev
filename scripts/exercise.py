@@ -14,6 +14,15 @@ CLOCK = "com.apple.mobiletimer"
 MAPS = "com.apple.Maps"
 STAGES = ("calculator_launch", "calculator_tap", "clock_launch", "clock_tap",
           "maps_launch", "maps_tap", "maps_readback", "complete")
+SAFE_CODES = frozenset("""
+    invalid_arguments unauthorized expired cancelled busy denied approval_timeout owner_required
+    session_required daemon_unavailable network pairing_required disconnected locked lock_unknown
+    developer_mode_required service_unavailable transport timeout protocol_mismatch accessibility
+    display capture hid pasteboard app_not_allowed launch_required foreground protected_screen
+    mask unavailable stale ambiguous no_verified_focus outcome_unknown different unverified
+    too_large invalid_request not_found unexpected_result wrong_session wrong_route handoff_timeout
+    missing_screen no_input transport_error
+""".split())
 
 
 class Miss(Exception):
@@ -24,13 +33,21 @@ class Stop(Exception):
     """A session ended or an input may already have run."""
 
 
+def report(number, phase, error):
+    # Never echo exception details, JSON-RPC data or phone-provided labels.
+    code = error.args[0] if isinstance(error, (Miss, Stop)) and error.args else None
+    if not isinstance(code, str) or code not in SAFE_CODES:
+        code = "unexpected_result" if isinstance(error, Miss) else "transport_error"
+    print(f"Round {number} {phase} failed ({code})", flush=True)
+
+
 def normalized(text):
     return unicodedata.normalize("NFKC", text).strip().casefold()
 
 
 def unique(items):
     if len(items) != 1:
-        raise Miss()
+        raise Miss("ambiguous" if items else "not_found")
     return items[0]
 
 
@@ -70,7 +87,7 @@ class Client:
         self.rpc("notifications/initialized", {}, True)
         status = self.call("device_status")
         if not status["ready"]:
-            raise Stop()
+            raise Stop(status.get("issue"))
         return status["route"]
 
     def call(self, name, **args):
@@ -80,20 +97,22 @@ class Client:
         result = answer["structuredContent"]
         if result.get("error"):
             if result["error"] in {"stale", "unavailable", "no_verified_focus", "ambiguous", "mask"}:
-                raise Miss()
-            raise Stop()
+                raise Miss(result["error"])
+            raise Stop(result["error"])
         if self.session is None:
             self.session = result["session"]
         if result.get("session") != self.session:
-            raise Stop()
+            raise Stop("wrong_session")
         if name != "device_status":
             self.frame = result["frame"]
             if not any(x["type"] == "image" and x.get("data") for x in answer["content"]):
-                raise Stop()
+                raise Stop("missing_screen")
         if name in ("tap_element", "tap", "type_text", "launch_app") and not result["input_performed"]:
-            raise Stop()
+            raise Stop("no_input")
         if answer["isError"]:
-            raise Miss()
+            if result.get("verification") == "different":
+                raise Miss("different")
+            raise Stop("unverified")
         return result
 
     def tap(self, element, use_point):
@@ -103,10 +122,12 @@ class Client:
 
 
 def launch(client, app, counts, name):
+    client.phase = name + "_launch"
     frame = client.call("launch_app", app=app)
     if frame.get("app") != app or not frame["elements"]:
         raise Miss()
     counts[name + "_launch"] += 1
+    client.phase = name + "_tap"
     return frame
 
 
@@ -165,8 +186,9 @@ def maps(client, counts, number):
     if not in_search(focused):
         focused = client.call("wait", milliseconds=500)
     if not in_search(focused):
-        raise Miss()
+        raise Miss("no_verified_focus")
     counts["maps_tap"] += 1
+    client.phase = "maps_readback"
     # Prevent the previous round's identical field contents from passing a
     # failed paste. Each round must first show a different, shorter query.
     for query in ("東京", "東京駅"):
@@ -180,12 +202,15 @@ def exercise(client, handoff):
     counts = Counter()
     route_changed = False
     stopped = False
+    number = 0
+    client.phase = "start"
     try:
         route = client.begin()
         if handoff and route != "usb":
-            raise Stop()
+            raise Stop("wrong_route")
         for number in range(10):
             if number == 5 and handoff:
+                client.phase = "handoff"
                 input("Disconnect USB now. Press Return while the phone stays unlocked on Wi-Fi. ")
                 deadline = time.monotonic() + 45
                 while time.monotonic() < deadline:
@@ -195,21 +220,24 @@ def exercise(client, handoff):
                         break
                     time.sleep(1)
                 if not route_changed:
-                    raise Stop()
+                    raise Stop("handoff_timeout")
                 client.call("screen")
             success = True
             for scenario in [calculator, clock, maps]:
                 try:
                     scenario(client, counts, number)
-                except Miss:
+                except Miss as failure:
+                    report(number + 1, client.phase, failure)
                     success = False
                     # Re-observe to start the next independent scenario. The
                     # submitted input is never replayed.
+                    client.phase = "refresh"
                     client.call("screen")
             if success:
                 counts["complete"] += 1
             print("Round", number + 1, "passed" if success else "incomplete", flush=True)
-    except (KeyError, OSError, EOFError, ValueError, TypeError, Stop, Miss):
+    except (KeyError, OSError, EOFError, ValueError, TypeError, Stop, Miss) as failure:
+        report(number + 1, client.phase, failure)
         stopped = True
         print("Stopped. Check the phone and grant before any new input.")
     finally:

@@ -19,6 +19,8 @@ final class DevicePeer: Sendable {
         var locked = false
         var sessions = 0
         var channelEpoch = 0
+        var assertionHeld = false
+        var dropOnValidation = false
         var offlineChecks = 0
         var launches = 0
         var app = ""
@@ -151,9 +153,10 @@ final class DevicePeer: Sendable {
     }
 
     private final class Services: DeveloperServices {
+        var active: Bool { peer.state.withLock { $0.assertionHeld } }
         let peer: DevicePeer
         init(_ peer: DevicePeer) { self.peer = peer }
-        func hold() throws { peer.state.withLock { $0.sessions += 1 } }
+        func hold() throws { peer.state.withLock { $0.sessions += 1; $0.assertionHeld = true } }
         func open(_ service: ServiceBroker.Service) throws -> any Wire {
             switch service {
             case .accessibility: AXPeer(peer)
@@ -248,6 +251,7 @@ private final class AXPeer: Wire {
         case 5:
             guard let id = request["translation"]["objectID"].number?.uint64Value,
                   let item = nodes.first(where: { $0.id == id }), let box = item.bounds else { throw Failure.stale }
+            if current.dropOnValidation { peer.state.withLock { $0.assertionHeld = false } }
             return AnswerRecord(5, [21: NSValue(rect: box.rect), 27: item.enabled, 32: item.visible] as [Int: Any])
         case 2:
             guard request["attributeType"].int == 52,

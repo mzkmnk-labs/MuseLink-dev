@@ -117,7 +117,7 @@ Use a freshly authorized session with the three app IDs above, a private token f
 python3 -B scripts/exercise.py --binary "$(command -v muselink)" --token-file "$HOME/.muselink/desk.token" --handoff
 ```
 
-Disconnect the cable after round five when prompted and press Return. Omit `--handoff` for a single-route run. The script checks Calculator display changes, a selected Clock tab, Maps focus and two successive readbacks ending in `東京駅`. It alternates element and coordinate taps, counts each stage out of ten and requires the same grant throughout. Record complete rounds, per-stage counts and whether Wi-Fi was observed. Success requires at least nine complete rounds. A change of grant, uncertain input or failed handoff stops the run. Only summary counts and progress are printed. The script never starts or renews a session.
+Disconnect the cable after round five when prompted and press Return. Omit `--handoff` for a single-route run. The script checks Calculator display changes, a selected Clock tab, Maps focus and two successive readbacks ending in `東京駅`. It alternates element and coordinate taps, counts each stage out of ten and requires the same grant throughout. Record complete rounds, per-stage counts and whether Wi-Fi was observed. Success requires at least nine complete rounds. A change of grant, uncertain input or failed handoff stops the run. Failures include the round, stage and a fixed error code. No screen content is printed. The script never starts or renews a session.
 
 ## Troubleshooting
 
@@ -126,6 +126,8 @@ Disconnect the cable after round five when prompted and press Return. Omit `--ha
 | `developer_tools_unavailable` or setup warning | Finish Xcode component setup. Check the installed [command-line tools](https://developer.apple.com/documentation/xcode/interacting-with-devices-using-the-command-line). |
 | `pairing_required`, `connect_one_usb_iphone` | Reconnect only the intended iPhone, trust it and run `pair`. |
 | `locked`, `lock_unknown`, `owner_required` | Unlock manually and check local Mac authentication. Start again only when ready. |
+| `approval_timeout` | The 25-second Mac prompt expired. A new grant request needs fresh authentication. |
+| `timeout` at startup | Check the last failed phase in the local audit. `usage_assertion` covers connection readiness, `ax_*` accessibility and `hid_*` input services. Check the Xcode components and the device connection. |
 | `disconnected` | Check Device Hub. An existing grant can reconnect while time remains. Refresh the screen afterwards. |
 | `service_unavailable`, `protocol_mismatch`, `accessibility`, `hid` | Check Developer Mode, developer components and OS versions. An unavailable or incompatible service stops input. |
 | `foreground`, `protected_screen`, `outcome_unknown` | Inspect the phone. The grant ends. Do not repeat the previous operation. |

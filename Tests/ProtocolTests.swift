@@ -21,6 +21,33 @@ final class MemoryWire: Wire {
 }
 
 struct ProtocolTests {
+    @Test func assertionIsReadyOnlyAfterFulfillment() throws {
+        func message(_ phase: String, type: String = "CoreDevice.UsageAssertionSideChannelMessage") -> xpc_object_t {
+            let event = xpc_dictionary_create_empty()
+            let value = xpc_dictionary_create_empty()
+            xpc_dictionary_set_string(event, "mangledTypeName", type)
+            xpc_dictionary_set_value(value, phase, xpc_dictionary_create_empty())
+            xpc_dictionary_set_value(event, "value", value)
+            return event
+        }
+        let assertion = ServiceBroker.Assertion()
+        assertion.receive(message("accepted"))
+        assertion.receive(message("request", type: "CoreDevice.ServiceEvent"))
+        #expect(!assertion.active)
+        #expect(throws: Failure.timeout) { try assertion.wait(until: .now()) }
+        assertion.receive(message("fulfilled"))
+        try assertion.wait(until: .now())
+        #expect(assertion.active)
+        assertion.end()
+        #expect(!assertion.active)
+        for phase in ["fulfilled", "rejected", "unknown"] {
+            let invalid = ServiceBroker.Assertion()
+            invalid.receive(message(phase))
+            #expect(throws: Failure.serviceUnavailable) { try invalid.wait(until: .now()) }
+            #expect(!invalid.active)
+        }
+    }
+
     @Test func scopedDevices() throws {
         let id = UUID()
         let physical: JSON = [

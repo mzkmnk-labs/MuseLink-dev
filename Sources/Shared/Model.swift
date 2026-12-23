@@ -148,6 +148,9 @@ enum Risk: String, Equatable, Sendable {
 
 enum AuditKind: String, Codable, Sendable {
     case daemon, grant, stop, issue, revoke, status, launch, screen, wait, tap, swipe, type, approval, link
+    case usageAssertion = "usage_assertion", axSocket = "ax_socket", hidSocket = "hid_socket"
+    case hidHandshake = "hid_handshake", hidServices = "hid_services"
+    case axVersion = "ax_version", axSubscribe = "ax_subscribe"
 }
 
 enum Verification: String, Sendable { case matched, different, unavailable }

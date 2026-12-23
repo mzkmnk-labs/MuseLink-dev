@@ -154,7 +154,7 @@ public enum MuseLinkCommand {
         defer { try? lock.close() }
         let audit = Audit(home), vault = try Vault(home: home)
         let supervisor = Supervisor(vault: vault, audit: audit, owner: LocalOwner()) {
-            DevicePhone(fingerprint: try home.binding())
+            DevicePhone(fingerprint: try home.binding(), audit: audit)
         }
         let rpc = RPC(supervisor)
         let local = try LocalServer(home: home, vault: vault, audit: audit, supervisor: supervisor, rpc: rpc)

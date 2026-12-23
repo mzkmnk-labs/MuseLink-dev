@@ -117,7 +117,7 @@ muselink daemon --http "$LAN_IP" --port 8765 --identity "$IDENTITY_LABEL"
 python3 -B scripts/exercise.py --binary "$(command -v muselink)" --token-file "$HOME/.muselink/desk.token" --handoff
 ```
 
-5周目の後に案内が出たらケーブルを抜いて Return を押します。単一経路で試す場合は `--handoff` を外します。計算機の表示変化、時計の選択タブ、マップのフォーカスと、最後が `東京駅` になる2回の読み戻しを確認します。要素タップと座標タップを交互に使い、各工程を10回中の成功数で集計します。同じセッションで9周以上の完走が合格条件です。各工程の回数と Wi-Fi 継続の成否を記録してください。セッションの変更、入力結果不明、経路切り替え失敗時は中止します。出力は進捗と集計のみです。スクリプトはセッションを開始・延長しません。
+5周目の後に案内が出たらケーブルを抜いて Return を押します。単一経路で試す場合は `--handoff` を外します。計算機の表示変化、時計の選択タブ、マップのフォーカスと、最後が `東京駅` になる2回の読み戻しを確認します。要素タップと座標タップを交互に使い、各工程を10回中の成功数で集計します。同じセッションで9周以上の完走が合格条件です。各工程の回数と Wi-Fi 継続の成否を記録してください。セッションの変更、入力結果不明、経路切り替え失敗時は中止します。失敗時は周回番号、工程名、固定のエラーコードを表示します。画面の内容は出力しません。スクリプトはセッションを開始・延長しません。
 
 ## トラブルシューティング
 
@@ -126,6 +126,8 @@ python3 -B scripts/exercise.py --binary "$(command -v muselink)" --token-file "$
 | `developer_tools_unavailable`、初期設定の警告 | Xcode の追加コンポーネントを導入し、[コマンドラインツール](https://developer.apple.com/documentation/xcode/interacting-with-devices-using-the-command-line)を確認します。 |
 | `pairing_required`、`connect_one_usb_iphone` | 対象の iPhone だけを USB で接続し、信頼操作の後に `pair` を実行します。 |
 | `locked`、`lock_unknown`、`owner_required` | 手動でロックを解除し、Mac の本人認証を確認します。準備ができてから開始し直します。 |
+| `approval_timeout` | Mac の認証画面が25秒で閉じました。改めてセッション開始を要求し、本人認証を行います。 |
+| 開始時の `timeout` | ローカルの監査記録で失敗した工程を確認します。`usage_assertion` は接続準備、`ax_*` はアクセシビリティ、`hid_*` は入力サービスです。Xcode の追加コンポーネントと端末の接続を確認してください。 |
 | `disconnected` | Device Hub を確認します。期限内なら同じセッションで再接続できます。復帰後は画面を再取得します。 |
 | `service_unavailable`、`protocol_mismatch`、`accessibility`、`hid` | デベロッパモード、開発者コンポーネント、OS のバージョンを確認します。サービスが使用不可または非互換の場合は入力を停止します。 |
 | `foreground`、`protected_screen`、`outcome_unknown` | セッションが終了します。端末の状態を確認し、直前の操作を繰り返さないでください。 |

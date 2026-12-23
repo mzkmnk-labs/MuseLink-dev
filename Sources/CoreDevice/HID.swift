@@ -9,8 +9,9 @@ final class HID {
 
     init(channel: any Wire) { messages = RemoteMessages(channel) }
 
-    func start() throws {
+    func start(didConnect: () -> Void = {}) throws {
         try messages.start()
+        didConnect()
         guard let response = try messages.send(message("connectedServices", [:]), until: .now + .seconds(4), wantReply: true),
               case .list(let descriptors) = response["connectedServices"] else { throw Failure.hid }
         let ids = Set(descriptors.compactMap { descriptor in
@@ -39,7 +40,7 @@ final class HID {
         return report
     }
 
-    func gesture(from: Point, to: Point, milliseconds: Int, in tree: Tree, check: Check) throws {
+    func gesture(from: Point, to: Point, milliseconds: Int, in tree: Tree, check: () throws -> Void) throws {
         let deadline = ContinuousClock.now + .seconds(3)
         var last = from
         func contact(_ active: Bool) throws {
@@ -74,7 +75,7 @@ final class HID {
         }
     }
 
-    func paste(check: Check, afterSelection: () throws -> Void) throws {
+    func paste(check: () throws -> Void, afterSelection: () throws -> Void) throws {
         let release = Self.chord(nil)
         try check()
         var releasing = false

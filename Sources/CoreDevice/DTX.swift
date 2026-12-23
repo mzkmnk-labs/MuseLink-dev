@@ -97,10 +97,11 @@ final class AXSession {
 
     init(channel: any Wire) { self.channel = channel }
 
-    func start() throws {
+    func start(didNegotiate: () -> Void = {}) throws {
         deadline = .now + .seconds(6)
         let api = try call("deviceAPIVersion")
         guard let version = api.int, (26...32).contains(version) else { throw Failure.protocolMismatch }
+        didNegotiate()
         _ = try call("clientNeedsAccessibility:", argument: NSNumber(value: true))
         subscribed = true
     }

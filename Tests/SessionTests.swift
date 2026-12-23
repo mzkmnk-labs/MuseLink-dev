@@ -3,6 +3,19 @@ import Testing
 @testable import MuseLink
 
 struct SessionTests {
+    @Test func lostAssertionDuringHitTestPreventsCommit() async throws {
+        let lab = try Harness()
+        try await lab.start(DevicePeer.apps)
+        let first = try await lab.frame(.launch(DevicePeer.calculator, nil))
+        lab.peer.state.withLock { $0.dropOnValidation = true }
+        await #expect(throws: Failure.disconnected) { try await lab.perform(.tap(first.id, 2)) }
+        #expect(lab.peer.state.withLock { $0.reportCount } == 0)
+        let fresh = try await lab.frame()
+        #expect(fresh.observation.generation != first.observation.generation)
+        await #expect(throws: Failure.stale) { try await lab.perform(.tap(first.id, 2)) }
+        await lab.supervisor.stop()
+    }
+
     @Test func monitorRecoversWithNoClientRequests() async throws {
         let lab = try Harness()
         try await lab.start(DevicePeer.apps)

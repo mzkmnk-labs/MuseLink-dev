@@ -17,30 +17,45 @@ actor DevicePhone: Phone {
         let accessibility: AXSession
         let hid: HID
 
-        init(_ device: DeviceRecord, version: String, make: Broker) throws {
+        init(_ device: DeviceRecord, version: String, make: Broker, audit: Audit?) throws {
             record = device
-            broker = try make(record.id, version)
-            try broker.hold()
-            axChannel = try broker.open(.accessibility)
-            hidChannel = try broker.open(.hid)
-            accessibility = AXSession(channel: axChannel)
-            hid = HID(channel: hidChannel)
-            try hid.start()
-            try accessibility.start()
+            var stage = AuditKind.usageAssertion
+            do {
+                broker = try make(record.id, version)
+                try broker.hold()
+                stage = .axSocket
+                axChannel = try broker.open(.accessibility)
+                stage = .hidSocket
+                hidChannel = try broker.open(.hid)
+                accessibility = AXSession(channel: axChannel)
+                hid = HID(channel: hidChannel)
+                stage = .hidHandshake
+                try hid.start { stage = .hidServices }
+                stage = .axVersion
+                try accessibility.start { stage = .axSubscribe }
+                guard broker.active else { throw Failure.disconnected }
+            } catch {
+                // Different connection phases can fail with the same timeout.
+                // Record only the failing phase and the fixed failure code.
+                try? audit?.log(stage, .failed, Failure.safe(error))
+                throw error
+            }
         }
     }
 
     private let make: Broker
     private let fingerprint: String
     private let control: DeviceControl
+    private let audit: Audit?
     private var connection: Connection?
     private var generation: UInt64 = 0
     private var pid: Int32?
     private var launched: String?
 
-    init(fingerprint: String, control: DeviceControl = DeviceControl(),
+    init(fingerprint: String, control: DeviceControl = DeviceControl(), audit: Audit? = nil,
          make: @escaping Broker = { try ServiceBroker(id: $0, version: $1) }) {
         self.make = make
+        self.audit = audit
         self.fingerprint = fingerprint
         self.control = control
     }
@@ -49,11 +64,11 @@ actor DevicePhone: Phone {
         let inventory = try control.inventory()
         let device = try DeviceRecord.bound(inventory.devices, fingerprint: fingerprint)
         if let connection, connection.record.route == device.route, connection.record.id == device.id,
-           connection.axChannel.connected, connection.hidChannel.connected { return connection }
+           connection.broker.active, connection.axChannel.connected, connection.hidChannel.connected { return connection }
         closeConnection()
         try control.unlocked(device.id)
         try control.prepare(device.id)
-        let new = try Connection(device, version: inventory.version, make: make)
+        let new = try Connection(device, version: inventory.version, make: make, audit: audit)
         generation &+= 1
         connection = new
         return new
@@ -101,6 +116,7 @@ actor DevicePhone: Phone {
             try control.unlocked(link.record.id)
             let output = try Redaction.render(png, tree: tree)
             try check()
+            guard link.broker.active else { throw Failure.disconnected }
             return Observation(tree: tree, image: output.jpeg, sample: output.sample,
                                generation: generation, captured: start)
         } catch {
@@ -110,15 +126,18 @@ actor DevicePhone: Phone {
     }
 
     func apply(_ input: Input, expected: Observation?, check: Check) throws {
-        let captured = expected?.captured
-        func beforeCommit() throws {
-            try check()
-            if let captured, ContinuousClock.now - captured >= .seconds(6) { throw Failure.stale }
-        }
         do {
             try check()
             let link = try connected()
             let id = link.record.id
+            func checkLive() throws {
+                try check()
+                guard link.broker.active else { throw Failure.disconnected }
+            }
+            func beforeCommit() throws {
+                try checkLive()
+                if let expected, ContinuousClock.now - expected.captured >= .seconds(6) { throw Failure.stale }
+            }
             if let expected {
                 guard expected.generation == generation, launched == expected.tree.app, expected.tree.pid == pid
                 else { throw Failure.stale }
@@ -140,14 +159,14 @@ actor DevicePhone: Phone {
                 guard let tree = expected?.tree else { throw Failure.stale }
                 try link.accessibility.validate(point, in: tree, target: target)
                 try beforeCommit()
-                try link.hid.gesture(from: point, to: point, milliseconds: 60, in: tree, check: check)
+                try link.hid.gesture(from: point, to: point, milliseconds: 60, in: tree, check: checkLive)
             case .swipe(let a, let b, let ms):
                 guard let tree = expected?.tree else { throw Failure.stale }
                 for point in [a, Point(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2), b] {
                     guard try link.accessibility.hit(point).pid == tree.pid else { throw Failure.foreground }
                 }
                 try beforeCommit()
-                try link.hid.gesture(from: a, to: b, milliseconds: ms, in: tree, check: check)
+                try link.hid.gesture(from: a, to: b, milliseconds: ms, in: tree, check: checkLive)
             case .replace(let text):
                 guard let tree = expected?.tree else { throw Failure.stale }
                 try Safety.validateText(text)
@@ -157,12 +176,12 @@ actor DevicePhone: Phone {
                 try beforeCommit()
                 do {
                     try control.copyText(text, on: id)
-                    try check()
+                    try checkLive()
                     let now = try link.accessibility.tree(app: tree.app, pid: tree.pid)
                     guard try Safety.focused(now) == field, now == tree else { throw Failure.stale }
                     try control.unlocked(id)
                     try beforeCommit()
-                    try link.hid.paste(check: check) {
+                    try link.hid.paste(check: checkLive) {
                         let selected = try link.accessibility.tree(app: tree.app, pid: tree.pid)
                         guard try Safety.focused(selected) == field else { throw Failure.noFocus }
                         try beforeCommit()

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Exercise the shipped executable in a disposable home without a phone."""
 import http.client
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -11,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import exercise as trials
 
 ADDRESS = "127.0.0.1"
 
@@ -18,6 +21,31 @@ ADDRESS = "127.0.0.1"
 def check(condition, label):
     if not condition:
         raise SystemExit("CLI check failed at " + label)
+
+
+def check_trial_failure():
+    class Interrupted:
+        calls = 0
+
+        def begin(self):
+            return "usb"
+
+        def call(self, name, **args):
+            self.calls += 1
+            raise trials.Stop("outcome_unknown")
+
+        def close(self):
+            pass
+
+    fixture = Interrupted()
+    with redirect_stdout(StringIO()) as progress:
+        passed = trials.exercise(fixture, True)
+        trials.report(1, "start", trials.Stop("synthetic_noncode"))
+        trials.report(1, "start", KeyError("synthetic_noncode"))
+    output = progress.getvalue()
+    check(not passed and fixture.calls == 1, "no replay after uncertain input")
+    check("Round 1 calculator_launch failed (outcome_unknown)" in output, "trial failure location")
+    check("synthetic_noncode" not in output, "trial report redaction")
 
 
 def request(method, params=None, serial=1):
@@ -186,5 +214,6 @@ def exercise(home, binary):
 
 
 if __name__ == "__main__":
+    check_trial_failure()
     with tempfile.TemporaryDirectory(prefix="ml-", dir="/tmp") as directory:
         exercise(Path(directory), sys.argv[1])
